@@ -1,6 +1,6 @@
-result=OK failed=0 version=2.0.0-alpha.5+50081831dd61d459b4ad0edec47507a72020641b tokenType=1 (2 = elevated)
-OK   pipe access list holds exactly one entry: allow, current user -> Allow S-1-5-21-3844424287-2097225502-1594716964-500
-     helper started elevated via 'runas', pid 8980, version match True
+result=OK failed=0 version=2.0.0-alpha.5+ef5f381c1c539429490e5b59b9a1713e1d874b21 tokenType=1 (2 = elevated)
+OK   pipe access list holds exactly one entry: allow, current user -> Allow S-1-5-21-305700462-3032579219-2959144209-500
+     helper started elevated via 'runas', pid 7312, version match True
 OK   ping is answered
 OK   unknown operation type ("shell.run") is refused -> accepted=False reject=unknown-operation
 OK   command injection in package id is refused -> accepted=False reject=invalid-id
@@ -19,7 +19,7 @@ OK   an older sequence number is refused (replay) -> accepted=False reject=repla
 OK   a message that is not a request is refused -> accepted=False reject=not-a-request
 OK   a valid request is executed by the helper and the tool's real exit code comes back -> exit=0x8A150014 text=No installed package found matching input criteria.
 OK   oversized message: the helper stops serving and exits
-OK   connection from an unexpected process id is refused -> unexpected process connected (pid 1956)
+OK   connection from an unexpected process id is refused -> unexpected process connected (pid 1540)
 OK   helper with the wrong one-time token is refused -> wrong token
 OK   helper started with a foreign pipe name exits at once -> exit 10
 OK   user declining the Windows prompt (error 1223) is recognised as 'permission denied'

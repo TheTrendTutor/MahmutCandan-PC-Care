@@ -1,5 +1,5 @@
-result=OK failed=0 version=2.0.0-alpha.5+50081831dd61d459b4ad0edec47507a72020641b tokenType=1 (2 = elevated)
-     scan: WinGet:Succeeded 29 app update(s) found; Windows Update:Succeeded 4 Windows, 0 driver(s)
+result=OK failed=0 version=2.0.0-alpha.5+ef5f381c1c539429490e5b59b9a1713e1d874b21 tokenType=1 (2 = elevated)
+     scan: WinGet:Succeeded 24 app update(s) found; Windows Update:Succeeded 4 Windows, 0 driver(s)
 OK   package is offered for update by the scan -> jqlang.jq
      candidate: jq [jqlang.jq] 1.8.1 -> 1.8.2; installed version read independently: 1.8.1
 OK   plan has exactly one operation, nothing refused

@@ -1,4 +1,4 @@
-version 2.0.0-alpha.5  commit 50081831dd61d459b4ad0edec47507a72020641b  runner Microsoft Windows Server 2025 Datacenter 10.0.26100.0  UNSIGNED DEVELOPMENT BUILD - not for distribution
+version 2.0.0-alpha.5  commit ef5f381c1c539429490e5b59b9a1713e1d874b21  runner Microsoft Windows Server 2025 Datacenter 10.0.26100.0  UNSIGNED DEVELOPMENT BUILD - not for distribution
 package checks failed: 0
 signature: MC-PC-Care-PRO-2.0.0-alpha.5-portable-win-x64.exe: NotSigned
 signature: MC-PC-Care-PRO-2.0.0-alpha.5-setup-win-x64.exe: NotSigned
@@ -10,6 +10,6 @@ portable self-contained exe smoke test: exit 0, screenshots 13
 installer: exit 0, program file installed: True, uninstaller present: True
 installed program run: exit 0, screenshots 13
 uninstall: exit 0, program file removed: True
-a357d89684fe2fb7af8e31981966fdbf269ecf3a55c11271274c5eb8d89bc8ba  MC-PC-Care-PRO-2.0.0-alpha.5-portable-win-x64.exe  58.9 MB
-e479d711107cc905d65c4c17b9768daa21d6f1866a1503e3afca85d51c1ef9d0  MC-PC-Care-PRO-2.0.0-alpha.5-setup-win-x64.exe  54.2 MB
-beba2fc7af69100c18bebe5f4457852e6642c73591a1536f7f3c2cbffff183a3  MC-PC-Care-PRO-2.0.0-alpha.5-source.zip  2.9 MB
+00ed6db03bb0a35057445b145f4c0edceaa8e9d07000caed51e26a07a206325f  MC-PC-Care-PRO-2.0.0-alpha.5-portable-win-x64.exe  58.9 MB
+7bafa22bb6e12287648eb40bf784c28fff712703747476f455921fac894beb91  MC-PC-Care-PRO-2.0.0-alpha.5-setup-win-x64.exe  54.2 MB
+a561f79dcea0348a3e3bf736fe8b04b7eabd99796d77193dd09bba821fcf2e11  MC-PC-Care-PRO-2.0.0-alpha.5-source.zip  3.0 MB
