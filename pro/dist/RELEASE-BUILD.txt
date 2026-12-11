@@ -1,4 +1,4 @@
-version 2.0.0-alpha.2  commit ad2d886
+version 2.0.0-alpha.3  commit 8a31a67
 signed: NO (no code-signing certificate available)
 iscc: 
 iscc: 
@@ -8,6 +8,6 @@ portable self-contained exe smoke test: exit 0, screenshots 12
 installer: exit 0, program file installed: True, uninstaller present: True
 installed program run: exit 0, screenshots 12
 uninstall: exit 0, program file removed: True
-7aec633aa6ae9a194b70ff65982b4b8eb3bb016c181595ab180709a651460506  MC-PC-Care-PRO-2.0.0-alpha.2-portable-win-x64.exe  58.8 MB
-3b0c238334b2ae8b1003c2656d5379e317b999ac2b090330762eff4971585cab  MC-PC-Care-PRO-2.0.0-alpha.2-setup-win-x64.exe  54.0 MB
-557f1145c9756a029a97d863b8d25709141fe78d222be4c540bb5d42cbb44d83  MC-PC-Care-PRO-2.0.0-alpha.2-source.zip  2.5 MB
+ebaf7cbaf2bc65c5000a7e48791e665aa579d0b739640425d8b2043e358b2ffb  MC-PC-Care-PRO-2.0.0-alpha.3-portable-win-x64.exe  58.9 MB
+b5b88e90a7f9db18c884ac183c67ecfea11069e97317207778ab02fc685c2833  MC-PC-Care-PRO-2.0.0-alpha.3-setup-win-x64.exe  54.1 MB
+16e058d067ad95459b9b5901ebb001efc1084b9fb282d32faffe68a6f029e270  MC-PC-Care-PRO-2.0.0-alpha.3-source.zip  2.6 MB

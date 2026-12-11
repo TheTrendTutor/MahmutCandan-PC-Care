@@ -1,5 +1,5 @@
 MahmutCandan PC Care - test run
-Date (UTC): 2026-12-11 08:35
+Date (UTC): 2026-12-11 09:23
 OS: Microsoft Windows Server 2025 Datacenter 10.0.26100 | PowerShell 5.1.26100.33822 | Culture en-US
 Administrator: True
 
@@ -53,7 +53,7 @@ PASS  JobInfo runs (lines: 13, errors: 0)
         | Operating system: Microsoft Windows Server 2025 Datacenter (10.0.26100)
         | CPU: AMD EPYC 9V74 80-Core Processor
         | RAM: 16 GB  (free: 13.2 GB)
-        | Uptime: 0d 0h 2m
+        | Uptime: 0d 0h 3m
         | Disk C:  25.9 / 149.9 GB free (17%)
         | Disk D:  219.9 / 220 GB free (100%)
         | Windows Defender: On
@@ -78,13 +78,13 @@ PASS  JobHealth runs (lines: 16, errors: 0)
         | 
         | HEALTH SCORE: 80 / 100
 PASS  JobCrash runs (lines: 16, errors: 0)
-        | Last boot: 2026-12-11 08:33
+        | Last boot: 2026-12-11 09:20
         | 
         | == Unexpected shutdowns (last 14 days) ==
         |   [OK] No unexpected shutdown recorded in the last 14 days.
         | 
         | == Disk errors ==
-        |   2026-12-11 08:33  [volmgr 46]  Crash dump initialization failed!
+        |   2026-12-11 09:20  [volmgr 46]  Crash dump initialization failed!
         | 
         | == Crash dump files ==
         |   -
@@ -110,7 +110,7 @@ PASS  JobTrace runs (lines: 22, errors: 0)
         |   [OK] Nothing suspicious.
         | 
         | == Hosts file ==
-        |   [!!] 10.1.0.46 runnervmadfh8.h1qhovavbvyepjoqlbh3ovvioh.cx.internal.cloudapp.net runnervmadfh8   (REDIRECT (suspicious if you did not add it))
+        |   [!!] 10.1.0.108 runnervmadfh8.focyvbsng3puhkika4ztarxiaf.xx.internal.cloudapp.net runnervmadfh8   (REDIRECT (suspicious if you did not add it))
         | 
         | == Proxy setting ==
 PASS  JobHistory runs (lines: 1, errors: 0)

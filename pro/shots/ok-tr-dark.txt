@@ -1,7 +1,7 @@
 pages=12 lang=tr theme=dark health=82 coverage=11/11
 home       shown       4.8s  
 pc         shown       0.9s  
-updates    loaded     36.1s  rows=31 status=Succeeded notes=4
+updates    loaded     12.1s  rows=31 status=Succeeded notes=4
 drivers    loaded      1.0s  rows=63 status=Succeeded notes=2
 software   loaded      0.9s  rows=59 status=Succeeded notes=1
 live       shown       4.8s  
