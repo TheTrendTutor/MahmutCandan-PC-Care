@@ -1,24 +1,24 @@
-result=OK version=2.0.0-alpha.4+09b8172a0dc68a761dbd6ae4744489c8155c8a7b pressed=48 failed=0 exports=7 toolLaunches=22 clipboard=4 consentPrompts=1
+result=OK version=2.0.0-alpha.4+c91291744e72dcd67e295c8a5862de54943f47fb pressed=48 failed=0 exports=7 toolLaunches=22 clipboard=4 consentPrompts=1
 method=in-process UI Automation Invoke on the real window; file dialog, message box, clipboard and tool launch are replaced by test stand-ins
 analysis: error=none health=64
 home      OK     [Akıllı analiz] -> analysis ran
 home      OK     [Bilgisayarım] -> navigated to pc
 pc        OK     checkbox toggled twice
-pc        OK     [Dışa aktar HTML] -> file 5462 B
-pc        OK     [Dışa aktar JSON] -> file 11469 B
-pc        OK     [Dışa aktar CSV] -> file 3416 B
-pc        OK     [Dışa aktar TXT] -> file 2452 B
+pc        OK     [Dışa aktar HTML] -> file 5463 B
+pc        OK     [Dışa aktar JSON] -> file 11470 B
+pc        OK     [Dışa aktar CSV] -> file 3417 B
+pc        OK     [Dışa aktar TXT] -> file 2453 B
 updates   OK     [Tara] -> asked for consent, reloaded, 31 items shown
 updates   OK     [CSV kaydet] -> file 2983 B
-drivers   OK     [Yenile] -> reloaded, 64 items shown
-drivers   OK     [CSV kaydet] -> file 6760 B
+drivers   OK     [Yenile] -> reloaded, 63 items shown
+drivers   OK     [CSV kaydet] -> file 6649 B
 software  OK     [Yenile] -> reloaded, 59 items shown
 software  OK     [CSV kaydet] -> file 6975 B
 energy    OK     [Yenile] -> reloaded, 1 items shown
 energy    OK     [Kopyala] -> clipboard
 storage   OK     [Yenile] -> reloaded, 3 items shown
 storage   OK     [Kopyala] -> clipboard
-network   OK     [Yenile] -> reloaded, 13 items shown
+network   OK     [Yenile] -> reloaded, 7 items shown
 network   OK     [Kopyala] -> clipboard
 security  OK     [Yenile] -> reloaded, 2 items shown
 security  OK     [Kopyala] -> clipboard
