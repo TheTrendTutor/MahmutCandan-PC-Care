@@ -1,0 +1,15 @@
+result=OK version=2.0.0-alpha.5+50081831dd61d459b4ad0edec47507a72020641b minutes=30.1 iterations=23441 samples=62 pagesCreated=7678
+method: growth per hour = (median of last quarter - median of second quarter) / time between them; first quarter is warm-up
+first sample: 57.8,137.1,2.9,568,23,30,23,194,1,2
+last sample:  74.3,90.0,3.6,622,23,34,27,442,1,2
+columns:      private_mb,working_set_mb,managed_heap_mb,handles,gdi,user,threads,visuals,listeners,live_pages
+private MB       growth/hour=    -11.7  limit=   120  ok
+managed heap MB  growth/hour=      0.5  limit=    40  ok
+handles          growth/hour=    -11.3  limit=   600  ok
+GDI objects      growth/hour=      0.0  limit=   200  ok
+USER objects     growth/hour=     -3.8  limit=   200  ok
+threads          growth/hour=     -3.8  limit=    40  ok
+listeners        growth/hour=      0.0  limit=     1  ok
+live pages       growth/hour=      0.0  limit=     6  ok
+unhandled exception: none
+process exit code: 0  commit 50081831dd61d459b4ad0edec47507a72020641b  requested minutes 30
