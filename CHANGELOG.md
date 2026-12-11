@@ -1,5 +1,26 @@
 # Değişiklik günlüğü
 
+## PRO 2.0.0-alpha.5.1 — 2026-12-11 (dev/v2.0, derleme 5cf6031)
+İlk gerçek bilgisayar denemesi (Monster ABRA A7 V15.4, Windows 11 Pro) ve orada bulunanlar.
+
+**Gerçek donanımda doğrulananlar:** teslimat betiği, izole analiz (kapsam 12/12), cihaz türü, DXGI ile ekran kartı belleği (RTX 3050: 3,9 GB ayrılmış), gerçek pil (tasarım 52,5 Wh, tam 46,6 Wh, sağlık %89), güvenlik sayfası, yeniden başlatma durumu.
+
+**Gerçek donanımda bulunan ve düzeltilen hatalar**
+- Sağlık puanı Google Drive sanal birimini (%3 boş) gerçek disk sanıp puanı düşürüyordu. Bulut ve sanal birimler artık puana katılmıyor ve listede işaretleniyor.
+- Etkin güç planı "Bilinmiyor" çıkıyordu; artık yönetici yetkisi gerektirmeyen güç API'sinden okunuyor.
+- "Özel bilgileri gizle" kutusu yalnızca dışa aktarmayı etkiliyordu; seri numarası ekranda görünüyordu. Artık ekranda da gizliyor.
+- Anakart satırındaki "Not Applicable" gibi üretici dolgu metinleri gösterilmiyor.
+- Hypervisor çalışırken "Sanallaştırma: Hayır" yazıyordu; artık "Evet (hypervisor kullanıyor)".
+- "Azami frekans" etiketi yanlıştı; değer temel frekanstır.
+- Hakkında sayfası hâlâ "yalnızca salt okunur" diyordu.
+
+**Yeni**
+- **Windows lisansı** (Güvenlik sayfası): Windows'un kendi orijinallik doğrulaması, etkinleştirme durumu, lisans türü (OEM / perakende / toplu), kalıcı mı süreli mi, anahtarın yalnızca son 5 hanesi, BIOS'a gömülü üretici anahtarı var mı, varsa KMS sunucusu. Etkinleştirme yapmaz, lisansı değiştirmez.
+- **Çökme geçmişi** sayfası: son 90 günün mavi ekranları ve beklenmedik kapanmaları, durdurma kodu ve ilk bakılacak yer.
+- **Başlangıç programları** sayfası: Windows ile başlayan programlar ve Görev Yöneticisi'ndeki açık/kapalı durumu (salt okunur).
+
+**Testler:** 166 → 208 birim testi; 15 sayfa, 45 görüntü; düğme testi 141 basış 0 hata; gerçek güncelleme, yardımcı motor ve izolasyon testleri yeniden geçti. Dayanıklılık testi bir sorunu yakaladı (yavaş lisans sorgusu sayfaları canlı tutuyordu); sorgu 10 dakika önbelleğe alındı.
+
 ## PRO 2.0.0-alpha.5 — 2026-12-11 (dev/v2.0)
 Program artık yalnızca okumuyor: seçilen programları gerçekten güncelliyor. Bunun için ortak bir işlem motoru, işlem geçmişi ve yükseltilmiş yardımcı motor (MC Admin Broker) eklendi.
 
