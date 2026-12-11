@@ -1,0 +1,24 @@
+name: tests
+on:
+  push:
+    branches: ['dev/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests (Windows PowerShell 5.1)
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1
+      - name: Publish results to the branch
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "pc-care-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -f TEST-RESULTS.txt || true
+          git commit -m "ci: test results [skip ci]" || exit 0
+          git push
