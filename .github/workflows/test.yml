@@ -160,7 +160,7 @@ jobs:
           echo "job=${{ job.status }} commit=${GITHUB_SHA} run=${GITHUB_RUN_ID} os=windows-latest" > pro/CI-STATUS.txt
           git config user.name "pc-care-ci"
           git config user.email "ci@users.noreply.github.com"
-          git add -A -f TEST-RESULTS.txt pro/BUILD-LOG.txt pro/TEST-RESULTS.txt pro/shots pro/dist pro/uitest pro/CI-STATUS.txt || true
+          for p in TEST-RESULTS.txt pro/BUILD-LOG.txt pro/TEST-RESULTS.txt pro/shots pro/dist pro/uitest pro/CI-STATUS.txt; do git add -A -f "$p" 2>/dev/null || true; done
           git commit -m "ci: results [skip ci]" || true
           git push || true
       - name: Publish release packages (only when everything above passed)
@@ -199,7 +199,7 @@ jobs:
           $r += "publish exit: $LASTEXITCODE"; if ($LASTEXITCODE -ne 0) { $bad++ }
           $t = dotnet test pro/tests/PcCare.Tests/PcCare.Tests.csproj -c Release -nologo 2>&1
           $r += "unit tests exit: $LASTEXITCODE"; if ($LASTEXITCODE -ne 0) { $bad++ }
-          $r += ($t | Select-String -Pattern 'Failed |Passed!|Failed!|Total tests|Error Message' | ForEach-Object { $_.Line } | Select-Object -First 40)
+          $r += ($t | Select-String -Pattern 'Failed |Passed!|Failed!|Total tests|Error Message|Assert|Expected|Actual|at PcCare' | ForEach-Object { $_.Line } | Select-Object -First 40)
           if (Test-Path out\MCPCCarePro.exe) {
             $p = Start-Process -FilePath out\MCPCCarePro.exe -ArgumentList '--lang','tr','--screenshot',"$pwd\shots2022" -PassThru
             if ($p.WaitForExit(600000)) { $r += "pages: exit $($p.ExitCode), png $(@(Get-ChildItem shots2022 -Filter *.png -ErrorAction SilentlyContinue).Count)"; if ($p.ExitCode -ne 0) { $bad++ } } else { $p.Kill(); $r += 'pages: TIMEOUT'; $bad++ }
