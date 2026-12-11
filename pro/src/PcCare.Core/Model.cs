@@ -23,7 +23,7 @@ public sealed class InfoSection
 {
     public string Key { get; }
     public string Title { get; }
-    public List<InfoItem> Items { get; } = new();
+    public List<InfoItem> Items { get; set; } = new();   // settable so a section can cross the worker process boundary
     public InfoSection(string key, string title) { Key = key; Title = title; }
 
     public void Add(string label, string? value, bool sensitive = false, InfoState whenMissing = InfoState.Unknown)
