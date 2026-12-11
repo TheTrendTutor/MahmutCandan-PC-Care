@@ -63,7 +63,23 @@ public static class Licensing
         host is not null && (host.StartsWith("127.") || host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host == "::1" || host == "0.0.0.0"
                              || host.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase));
 
+    static readonly object CacheGate = new();
+    static (WindowsLicence licence, InfoState state, DateTime at)? _cache;
+    public static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(10);
+
+    /// <summary>The licence query is slow (seconds) and its answer does not change from minute to minute, so it is asked at most every ten minutes.</summary>
     public static WindowsLicence Read(out InfoState state)
+    {
+        lock (CacheGate)
+        {
+            if (_cache is { } c && DateTime.UtcNow - c.at < CacheFor) { state = c.state; return c.licence; }
+            var fresh = ReadNow(out state);
+            if (fresh.LicenceStatus is not null) _cache = (fresh, state, DateTime.UtcNow);   // failures are not cached
+            return fresh;
+        }
+    }
+
+    static WindowsLicence ReadNow(out InfoState state)
     {
         var rows = Wmi.Query(@"root\cimv2", "SoftwareLicensingProduct", $"ApplicationID='{WindowsAppId}' AND PartialProductKey IS NOT NULL", out var st, 45);
         state = st.ToInfoState();

@@ -298,6 +298,9 @@ internal static class SelfTest
             // let running loads and the last analysis finish before measuring
             for (int i = 0; i < 600 && w.State.Busy; i++) await Task.Delay(100);
             await Task.Delay(3000);
+            // pages whose background load is still running stay alive until it ends: give those loads time to finish
+            var settle = System.Diagnostics.Stopwatch.StartNew();
+            while (settle.Elapsed.TotalSeconds < 90 && w.LivePageObjects > w.PageCount + 6) await Task.Delay(2000);
             long m3 = Managed(); long ws3 = Private();
             int alive = w.LivePageObjects, created = w.PagesCreated, subs = w.State.SubscriberCount;
             double growMb = (m3 - m0) / 1048576.0, privGrowMb = (ws3 - ws0) / 1048576.0;
@@ -306,7 +309,7 @@ internal static class SelfTest
             bool ok = crash is null && subs <= 2 && alive <= w.PageCount + 6 && growMb < 40 && privGrowMb < 150;
             log.Add($"result={(ok ? "OK" : "FAILED")} version={BuildInfo.InformationalVersion} seconds={sw.Elapsed.TotalSeconds:0}");
             log.Add("actions: 100 theme switches, 100 language switches, 500 page navigations (+200 during the switches)");
-            log.Add($"pages created={created}, still alive after GC={alive} (limit {w.PageCount + 6})");
+            log.Add($"pages created={created}, still alive after GC={alive} (limit {w.PageCount + 6}; waited {settle.Elapsed.TotalSeconds:0} s for running page loads to end)");
             log.Add($"analysis listeners: before={subs0}, after={subs} (limit 2)");
             log.Add($"managed heap MB: start={m0 / 1048576.0:0.0} afterThemes={m1 / 1048576.0:0.0} afterLanguages={m2 / 1048576.0:0.0} end={m3 / 1048576.0:0.0} growth={growMb:0.0} (limit 40)");
             log.Add($"process private memory MB: start={ws0 / 1048576.0:0} end={ws3 / 1048576.0:0} growth={privGrowMb:0} (limit 150)");
