@@ -959,7 +959,7 @@ public class IsolationTests
         {
             Wmi.ResetPeak();
             Wmi.TestProvider = (_, _) => { Thread.Sleep(150); return (new List<Dictionary<string, object?>>(), WmiStatus.Ok); };
-            Parallel.For(0, 12, new ParallelOptions { MaxDegreeOfParallelism = 12 }, _ => Wmi.Query("root\\x", "Y", null, out _));
+            Parallel.For(0, 12, new ParallelOptions { MaxDegreeOfParallelism = 12 }, i => { Wmi.Query("root\\x", "Y", null, out WmiStatus st); });
             Assert.InRange(Wmi.PeakConcurrency, 1, Wmi.MaxConcurrentQueries);
         }
         finally { Wmi.TestProvider = null; }
