@@ -1,15 +1,15 @@
-result=OK bad=0 version=2.0.0-alpha.5.1+f3f74bd06475a42e49c3f97bce92684b51bf11e8 pages=15 lang=tr theme=dark health=64 coverage=12/12
-home       shown       4.8s  
+result=OK bad=0 version=2.0.0-alpha.5.1+5cf6031fe32fcdf323fc4d4e4f1f1d46857a9d53 pages=15 lang=tr theme=dark health=64 coverage=12/12
+home       shown       4.9s  
 pc         shown       1.0s  
-updates    loaded      6.1s  rows=31 updatable=27 status=Succeeded sources=[WinGet:Succeeded; Windows Update:Succeeded]
-drivers    loaded      1.0s  rows=63 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
-software   loaded      0.9s  rows=59 status=Succeeded sources=[Kaldırma kayıtları:Succeeded]
-startup    loaded      0.9s  rows=3 status=Succeeded sources=[Başlangıç kayıtları:Succeeded]
-live       shown       4.9s  
+updates    loaded     13.2s  rows=27 updatable=22 status=Succeeded sources=[WinGet:Succeeded; Windows Update:Succeeded]
+drivers    loaded      1.1s  rows=58 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
+software   loaded      1.0s  rows=59 status=Succeeded sources=[Kaldırma kayıtları:Succeeded]
+startup    loaded      1.0s  rows=3 status=Succeeded sources=[Başlangıç kayıtları:Succeeded]
+live       shown       4.8s  
 energy     loaded      0.9s  sections=1 known=3/3
 storage    loaded      1.0s  sections=3 known=11/17
-network    loaded      0.9s  sections=12 known=52/81
-security   loaded      0.9s  sections=3 known=22/24
+network    loaded      1.0s  sections=13 known=61/93
+security   loaded      1.1s  sections=3 known=22/24
 stability  loaded      0.9s  rows=0 status=Succeeded sources=[Windows Sistem günlüğü:Succeeded]
 tools      shown       0.9s  
 history    loaded      0.9s  rows=0 status=Succeeded sources=[İşlem kaydı:Succeeded]

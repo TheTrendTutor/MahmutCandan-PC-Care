@@ -1,11 +1,11 @@
-result=FAILED version=2.0.0-alpha.5.1+f3f74bd06475a42e49c3f97bce92684b51bf11e8 seconds=19
+result=OK version=2.0.0-alpha.5.1+5cf6031fe32fcdf323fc4d4e4f1f1d46857a9d53 seconds=31
 actions: 100 theme switches, 100 language switches, 500 page navigations (+200 during the switches)
-pages created=428, still alive after GC=76 (limit 21)
+pages created=428, still alive after GC=15 (limit 21; waited 0 s for running page loads to end)
 analysis listeners: before=2, after=2 (limit 2)
-managed heap MB: start=6.2 afterThemes=7.6 afterLanguages=12.6 end=10.7 growth=4.6 (limit 40)
-process private memory MB: start=69 end=154 growth=85 (limit 150)
+managed heap MB: start=6.2 afterThemes=6.6 afterLanguages=7.1 end=7.8 growth=1.6 (limit 40)
+process private memory MB: start=63 end=78 growth=15 (limit 150)
 resources    private_mb,working_set_mb,managed_heap_mb,handles,gdi,user,threads,visuals,listeners,live_pages
-  before:    65.9,148.5,6.2,601,23,30,24,178,2,15
-  after:     149.7,241.2,10.7,665,23,35,35,201,2,76
+  before:    62.0,144.0,6.2,603,23,31,25,178,2,15
+  after:     78.4,170.2,7.8,628,23,33,27,203,2,15
 unhandled exception: none
-process exit code: 3
+process exit code: 0

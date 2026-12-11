@@ -1,14 +1,14 @@
-result=OK version=2.0.0-alpha.5.1+f3f74bd06475a42e49c3f97bce92684b51bf11e8 pressed=141 failed=0 exports=9 toolLaunches=22 clipboard=4 consentPrompts=57
+result=OK version=2.0.0-alpha.5.1+5cf6031fe32fcdf323fc4d4e4f1f1d46857a9d53 pressed=126 failed=0 exports=9 toolLaunches=22 clipboard=4 consentPrompts=47
 method=in-process UI Automation Invoke on the real window; file dialog, message box, clipboard, tool launch and the package installer are replaced by test stand-ins
-update buttons: simulated installs=54, journal records=54, succeeded=54, not terminal=0
+update buttons: simulated installs=44, journal records=44, succeeded=44, not terminal=0
 analysis: error=none health=64
 home      OK     [Akıllı analiz] -> analysis ran
 home      OK     [Bilgisayarım] -> navigated to pc
 pc        OK     checkbox toggled twice
-pc        OK     [Dışa aktar HTML] -> file 5394 B
-pc        OK     [Dışa aktar JSON] -> file 11205 B
-pc        OK     [Dışa aktar CSV] -> file 3330 B
-pc        OK     [Dışa aktar TXT] -> file 2430 B
+pc        OK     [Dışa aktar HTML] -> file 5514 B
+pc        OK     [Dışa aktar JSON] -> file 11627 B
+pc        OK     [Dışa aktar CSV] -> file 3485 B
+pc        OK     [Dışa aktar TXT] -> file 2489 B
 updates   OK     checkbox toggled twice
 updates   OK     checkbox toggled twice
 updates   OK     checkbox toggled twice
@@ -31,19 +31,14 @@ updates   OK     checkbox toggled twice
 updates   OK     checkbox toggled twice
 updates   OK     checkbox toggled twice
 updates   OK     checkbox toggled twice
-updates   OK     checkbox toggled twice
-updates   OK     checkbox toggled twice
-updates   OK     checkbox toggled twice
-updates   OK     checkbox toggled twice
-updates   OK     checkbox toggled twice
-updates   OK     [Tara] -> reloaded, 31 items shown
+updates   OK     [Tara] -> reloaded, 27 items shown
 updates   OK     [Uygunların tümünü seç] -> screen changed
-updates   OK     [Seçilenleri güncelle] -> asked for consent, engine ran 27 update(s) on the simulated installer
+updates   OK     [Seçilenleri güncelle] -> asked for consent, engine ran 22 update(s) on the simulated installer
 updates   OK     [Seçimi kaldır] -> screen changed
 updates   OK     [Başarısızları yeniden dene] -> screen changed
 updates   OK     [Güvenli iptal] -> screen changed
 updates   OK     [İşlem geçmişi] -> navigated to history
-updates   OK     [CSV kaydet] -> file 2983 B
+updates   OK     [CSV kaydet] -> file 2725 B
 updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the simulated installer
 updates   OK     [Hariç tut] -> screen changed
 updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the simulated installer
@@ -88,27 +83,17 @@ updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the
 updates   OK     [Hariç tut] -> screen changed
 updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the simulated installer
 updates   OK     [Hariç tut] -> screen changed
-updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the simulated installer
-updates   OK     [Hariç tut] -> screen changed
-updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the simulated installer
-updates   OK     [Hariç tut] -> screen changed
-updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the simulated installer
-updates   OK     [Hariç tut] -> screen changed
-updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the simulated installer
-updates   OK     [Hariç tut] -> screen changed
-updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the simulated installer
-updates   OK     [Hariç tut] -> screen changed
-drivers   OK     [Yenile] -> reloaded, 63 items shown
-drivers   OK     [CSV kaydet] -> file 6654 B
+drivers   OK     [Yenile] -> reloaded, 58 items shown
+drivers   OK     [CSV kaydet] -> file 6177 B
 software  OK     [Yenile] -> reloaded, 59 items shown
-software  OK     [CSV kaydet] -> file 6975 B
+software  OK     [CSV kaydet] -> file 6982 B
 startup   OK     [Yenile] -> reloaded, 3 items shown
 startup   OK     [CSV kaydet] -> file 503 B
 energy    OK     [Yenile] -> reloaded, 1 items shown
 energy    OK     [Kopyala] -> clipboard
 storage   OK     [Yenile] -> reloaded, 3 items shown
 storage   OK     [Kopyala] -> clipboard
-network   OK     [Yenile] -> reloaded, 12 items shown
+network   OK     [Yenile] -> reloaded, 13 items shown
 network   OK     [Kopyala] -> clipboard
 security  OK     [Yenile] -> reloaded, 3 items shown
 security  OK     [Kopyala] -> clipboard
@@ -136,8 +121,8 @@ tools     OK     [Aç] -> launch Windows Özellikleri
 tools     OK     [Aç] -> launch Kurtarma
 tools     OK     [Aç] -> launch Sertifikalar
 tools     OK     [Aç] -> launch Disk Temizleme
-history   OK     [Yenile] -> reloaded, 54 items shown
-history   OK     [CSV kaydet] -> file 10292 B
+history   OK     [Yenile] -> reloaded, 44 items shown
+history   OK     [CSV kaydet] -> file 8407 B
 topbar    OK     [LangBtn] lang tr->en theme dark->dark
 topbar    OK     [ThemeBtn] lang en->en theme dark->light
 topbar    OK     [ThemeBtn] lang en->en theme light->system

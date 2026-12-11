@@ -1,14 +1,14 @@
-result=OK bad=0 version=2.0.0-alpha.5.1+f3f74bd06475a42e49c3f97bce92684b51bf11e8 pages=15 lang=tr theme=light health=64 coverage=12/12
-home       shown       4.8s  
-pc         shown       0.9s  
+result=OK bad=0 version=2.0.0-alpha.5.1+5cf6031fe32fcdf323fc4d4e4f1f1d46857a9d53 pages=15 lang=tr theme=light health=64 coverage=12/12
+home       shown       4.9s  
+pc         shown       1.0s  
 updates    shown       0.9s  
-drivers    shown       1.0s  rows=63 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
+drivers    shown       1.0s  rows=58 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
 software   shown       0.9s  rows=59 status=Succeeded sources=[Kaldırma kayıtları:Succeeded]
 startup    shown       0.9s  rows=3 status=Succeeded sources=[Başlangıç kayıtları:Succeeded]
 live       shown       4.8s  
 energy     shown       0.9s  sections=1 known=3/3
 storage    shown       0.9s  sections=3 known=11/17
-network    shown       0.9s  sections=12 known=52/81
+network    shown       0.9s  sections=13 known=61/93
 security   shown       0.9s  sections=3 known=22/24
 stability  shown       0.9s  rows=0 status=Succeeded sources=[Windows Sistem günlüğü:Succeeded]
 tools      shown       0.9s  

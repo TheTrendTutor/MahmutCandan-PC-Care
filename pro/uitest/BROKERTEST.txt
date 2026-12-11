@@ -1,0 +1,28 @@
+result=OK failed=0 version=2.0.0-alpha.5.1+5cf6031fe32fcdf323fc4d4e4f1f1d46857a9d53 tokenType=1 (2 = elevated)
+OK   pipe access list holds exactly one entry: allow, current user -> Allow S-1-5-21-305700462-3032579219-2959144209-500
+     helper started elevated via 'runas', pid 8596, version match True
+OK   ping is answered
+OK   unknown operation type ("shell.run") is refused -> accepted=False reject=unknown-operation
+OK   command injection in package id is refused -> accepted=False reject=invalid-id
+OK   option injection in package id is refused -> accepted=False reject=invalid-id
+OK   "--all" as package id is refused -> accepted=False reject=invalid-id
+OK   path as package id is refused -> accepted=False reject=invalid-id
+OK   foreign package source is refused -> accepted=False reject=invalid-source
+OK   injection in version is refused -> accepted=False reject=invalid-version
+OK   extra argument is refused -> accepted=False reject=unexpected-arguments
+OK   invalid flag value is refused -> accepted=False reject=invalid-flag
+OK   missing arguments are refused -> accepted=False reject=missing-arguments
+OK   malformed request id is refused -> accepted=False reject=invalid-request-id
+OK   first use of a request id is accepted
+OK   the same request sent again is refused (replay) -> accepted=False reject=replayed-request
+OK   an older sequence number is refused (replay) -> accepted=False reject=replayed-sequence
+OK   a message that is not a request is refused -> accepted=False reject=not-a-request
+OK   a valid request is executed by the helper and the tool's real exit code comes back -> exit=0x8A150014 text=No installed package found matching input criteria.
+OK   oversized message: the helper stops serving and exits
+OK   connection from an unexpected process id is refused -> unexpected process connected (pid 8252)
+OK   helper with the wrong one-time token is refused -> wrong token
+OK   helper started with a foreign pipe name exits at once -> exit 10
+OK   user declining the Windows prompt (error 1223) is recognised as 'permission denied'
+     NOT tested here: a real declined consent prompt (the CI account is already elevated), a second Windows user trying to open the pipe, a signed helper.
+OK   helper started by a different program (PowerShell) refuses to serve it -> exit 12 (expected 12)
+process exit code: 0
