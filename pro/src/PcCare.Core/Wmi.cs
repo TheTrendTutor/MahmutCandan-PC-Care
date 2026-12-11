@@ -3,16 +3,25 @@ using System.Management;
 
 namespace PcCare.Core;
 
+public enum WmiStatus { Ok, AccessDenied, NotFound, Timeout, Error }
+
 /// <summary>Read-only WMI access. A failed query returns null (unknown), never an empty "all good" result.</summary>
 public static class Wmi
 {
-    public static List<Dictionary<string, object?>>? Query(string ns, string cls, string? where = null)
+    /// <summary>Per-query time limit so one hanging WMI provider cannot stall the whole analysis.</summary>
+    public const int DefaultTimeoutSeconds = 15;
+
+    public static List<Dictionary<string, object?>>? Query(string ns, string cls, string? where = null) => Query(ns, cls, where, out _);
+
+    public static List<Dictionary<string, object?>>? Query(string ns, string cls, string? where, out WmiStatus status, int timeoutSeconds = DefaultTimeoutSeconds)
     {
         try
         {
             var list = new List<Dictionary<string, object?>>();
             var wql = "SELECT * FROM " + cls + (where is null ? "" : " WHERE " + where);
-            using var searcher = new ManagementObjectSearcher(ns, wql);
+            var scope = new ManagementScope(ns, new ConnectionOptions { Timeout = TimeSpan.FromSeconds(timeoutSeconds) });
+            var options = new EnumerationOptions { Timeout = TimeSpan.FromSeconds(timeoutSeconds), ReturnImmediately = true, Rewindable = false };
+            using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(wql), options);
             using var col = searcher.Get();
             foreach (ManagementBaseObject o in col)
             {
@@ -21,10 +30,30 @@ public static class Wmi
                 list.Add(d);
                 o.Dispose();
             }
+            status = WmiStatus.Ok;
             return list;
         }
-        catch { return null; }
+        catch (ManagementException ex)
+        {
+            status = ex.ErrorCode switch
+            {
+                ManagementStatus.AccessDenied => WmiStatus.AccessDenied,
+                ManagementStatus.InvalidNamespace or ManagementStatus.InvalidClass or ManagementStatus.NotFound or ManagementStatus.ProviderLoadFailure => WmiStatus.NotFound,
+                ManagementStatus.Timedout => WmiStatus.Timeout,
+                _ => WmiStatus.Error
+            };
+            return null;
+        }
+        catch (UnauthorizedAccessException) { status = WmiStatus.AccessDenied; return null; }
+        catch { status = WmiStatus.Error; return null; }
     }
+
+    public static InfoState ToInfoState(this WmiStatus s) => s switch
+    {
+        WmiStatus.AccessDenied => InfoState.AccessDenied,
+        WmiStatus.NotFound => InfoState.NotSupported,
+        _ => InfoState.Unknown
+    };
 
     public static string? Str(this Dictionary<string, object?> r, string key)
     {

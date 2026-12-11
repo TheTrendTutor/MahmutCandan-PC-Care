@@ -3,28 +3,40 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="MahmutCandan PC Care PRO" Width="1320" Height="820" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14"
-        Background="{StaticResource Bg}" Foreground="{StaticResource Text}" UseLayoutRounding="True">
-  <Grid x:Name="Root" Background="{StaticResource Bg}">
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" UseLayoutRounding="True">
+  <Grid x:Name="Root" Background="{DynamicResource Bg}">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="244"/>
       <ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
-    <Border Background="{StaticResource Side}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
-      <DockPanel Margin="14,22,14,14" LastChildFill="True">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,24">
-          <Border Width="46" Height="46" CornerRadius="13" Background="#133E3C" BorderBrush="#277D68" BorderThickness="1">
-            <TextBlock Text="MC" FontSize="19" FontWeight="ExtraBold" Foreground="{StaticResource Mint}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <Border Background="{DynamicResource Side}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="14,20,14,12" LastChildFill="True">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,10">
+          <Border Width="44" Height="44" CornerRadius="12" Background="#133E3C" BorderBrush="#277D68" BorderThickness="1">
+            <TextBlock Text="MC" FontSize="18" FontWeight="ExtraBold" Foreground="#43E4B0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <StackPanel Margin="11,3,0,0">
             <TextBlock Text="MahmutCandan" FontWeight="Bold"/>
-            <TextBlock Text="PC CARE / PRO" FontSize="10" Foreground="{StaticResource Mint}" Margin="0,3,0,0"/>
+            <TextBlock Text="PC CARE / PRO" FontSize="10" Foreground="{DynamicResource Mint}" Margin="0,3,0,0"/>
           </StackPanel>
         </StackPanel>
-        <TextBlock x:Name="Foot" DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="8,12,8,0"/>
-        <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource NavItem}"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Nav_SelectionChanged"/>
+        <TextBlock x:Name="Foot" DockPanel.Dock="Bottom" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="8,10,8,0"/>
+        <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 SelectionChanged="Nav_SelectionChanged"/>
       </DockPanel>
     </Border>
-    <ContentControl x:Name="Host" Grid.Column="1" Margin="28,24,28,16" Focusable="False"/>
+    <DockPanel Grid.Column="1">
+      <Border DockPanel.Dock="Top" Background="{DynamicResource Side}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="28,12">
+        <DockPanel LastChildFill="False">
+          <Grid DockPanel.Dock="Left" Width="420">
+            <TextBox x:Name="Search" Style="{StaticResource Input}" TextChanged="Search_TextChanged" PreviewKeyDown="Search_KeyDown"/>
+            <TextBlock x:Name="SearchHint" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          </Grid>
+          <Button x:Name="ThemeBtn" DockPanel.Dock="Right" Style="{StaticResource Btn}" Click="Theme_Click" Margin="8,0,0,0"/>
+          <Button x:Name="LangBtn" DockPanel.Dock="Right" Style="{StaticResource Btn}" Click="Lang_Click"/>
+        </DockPanel>
+      </Border>
+      <ContentControl x:Name="Host" Margin="28,22,28,14" Focusable="False"/>
+    </DockPanel>
   </Grid>
 </Window>

@@ -2,6 +2,9 @@ using System.Text.Json;
 using PcCare.Core;
 using Xunit;
 
+// Loc.Lang is process-wide state, so tests must not run in parallel.
+[assembly: CollectionBehavior(DisableTestParallelization = true)]
+
 namespace PcCare.Tests;
 
 public class HealthEngineTests
@@ -169,11 +172,15 @@ public class ToolsAndModelTests
         Assert.Null(Inventory.DeviceTypeFromChassis(Array.Empty<int>(), "X"));
     }
 
+    static readonly PowerStatus Ac = new(PowerSource.Ac, ChargeState.Charging, 80, null);
+
     [Fact] public void BatteryHealthIsUnknownWithoutDesignCapacity()
     {
-        Assert.Null(new Inventory.BatteryInfo(80, true, null, 40000, null).HealthPercent);
-        Assert.Equal(80, new Inventory.BatteryInfo(80, true, 50000, 40000, null).HealthPercent);
-        Assert.Equal(100, new Inventory.BatteryInfo(80, true, 50000, 52000, null).HealthPercent);
+        Assert.Null(new Inventory.BatteryInfo(80, Ac, null, 40000, null).HealthPercent);
+        Assert.Null(new Inventory.BatteryInfo(80, Ac, 0, 40000, null).HealthPercent);
+        Assert.Null(new Inventory.BatteryInfo(80, Ac, 50000, 0, null).HealthPercent);
+        Assert.Equal(80, new Inventory.BatteryInfo(80, Ac, 50000, 40000, null).HealthPercent);
+        Assert.Equal(100, new Inventory.BatteryInfo(80, Ac, 50000, 52000, null).HealthPercent);
     }
 
     [Fact] public void BytesFormatting()
@@ -214,4 +221,129 @@ public class LiveSystemTests
     }
 
     [Fact] public void EventLogCanBeQueried() => Assert.NotNull(HealthCollector.CountKernelPower41(14));
+}
+
+
+public class PowerTests
+{
+    [Fact] public void PluggedInIsNotTheSameAsCharging()
+    {
+        Assert.Equal(ChargeState.Charging, Power.Interpret(1, 8, 55, 0xFFFFFFFF).Charge);
+        Assert.Equal(ChargeState.PluggedNotCharging, Power.Interpret(1, 1, 100, 0xFFFFFFFF).Charge);
+        Assert.Equal(ChargeState.Discharging, Power.Interpret(0, 1, 70, 5400).Charge);
+    }
+
+    [Fact] public void NoBatteryAndUnknownSentinels()
+    {
+        var desk = Power.Interpret(1, 128, 255, 0xFFFFFFFF);
+        Assert.Equal(ChargeState.NoBattery, desk.Charge); Assert.Null(desk.Percent); Assert.Null(desk.Remaining);
+        var unk = Power.Interpret(255, 255, 255, 0xFFFFFFFF);
+        Assert.Equal(PowerSource.Unknown, unk.Source); Assert.Equal(ChargeState.Unknown, unk.Charge); Assert.Null(unk.Percent);
+    }
+
+    [Fact] public void RemainingTimeOnlyWhileDischargingAndOnlyWhenReported()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(5400), Power.Interpret(0, 1, 70, 5400).Remaining);
+        Assert.Null(Power.Interpret(0, 1, 70, 0xFFFFFFFF).Remaining);
+        Assert.Null(Power.Interpret(1, 8, 70, 5400).Remaining);
+    }
+
+    [Fact] public void ReadsThisMachineWithoutThrowing() => Assert.NotNull(Power.Read());
+}
+
+public class HardeningTests
+{
+    [Theory] [InlineData("=HYPERLINK(\"http://x\")")] [InlineData("+1+1")] [InlineData("-2")] [InlineData("@SUM(A1)")] [InlineData("\tx")]
+    public void CsvCellsThatLookLikeFormulasAreNeutralised(string cell) => Assert.StartsWith("\"'", Exporter.Csv(cell));
+
+    [Fact] public void OrdinaryCsvCellsAreUnchanged() => Assert.Equal("\"Intel Core i7\"", Exporter.Csv("Intel Core i7"));
+
+    [Fact] public void MissingValuesCarryTheirReason()
+    {
+        Loc.Lang = "en";
+        var s = new InfoSection("x", "X");
+        s.Add("TPM", null, whenMissing: InfoState.AccessDenied); s.Add("Fan", null, whenMissing: InfoState.NotSupported); s.Add("Temp", null); s.Add("CPU", "i7");
+        Assert.Equal("Administrator rights required", s.Items[0].Display);
+        Assert.Equal("Not supported", s.Items[1].Display);
+        Assert.Equal("Unknown", s.Items[2].Display);
+        Assert.Equal(InfoState.Known, s.Items[3].State);
+        Assert.Contains("TPM: Administrator rights required", Exporter.ToText(new[] { s }, true));
+    }
+
+    [Fact] public void TooLittleDataGivesNoOverallScore()
+    {
+        var r = HealthEngine.Score(new HealthInputs { RamUsedPercent = 30, UptimeDays = 1 });
+        Assert.True(r.InsufficientData); Assert.Null(r.Overall); Assert.NotNull(r.Performance);
+    }
+
+    [Fact] public void UnknownSecurityIsCalledOutWhenAScoreIsStillGiven()
+    {
+        var i = new HealthInputs { DefenderManaged = false, DisksHealthy = true, MinFreePercent = 50, UnexpectedShutdowns14d = 0, PendingReboot = false, UptimeDays = 1, RamUsedPercent = 30, StartupCount = 3 };
+        var r = HealthEngine.Score(i);
+        Assert.NotNull(r.Overall); Assert.Null(r.Security); Assert.Contains(r.Findings, f => f.Area == "security");
+    }
+
+    [Theory] [InlineData("Ethernet", "Intel(R) Ethernet Connection", false)] [InlineData("Wi-Fi", "Intel(R) Wi-Fi 6 AX201 160MHz", false)]
+    [InlineData("vEthernet (Default Switch)", "Hyper-V Virtual Ethernet Adapter", true)] [InlineData("CloudflareWARP", "Cloudflare WARP Interface Tunnel", true)]
+    [InlineData("OpenVPN", "TAP-Windows Adapter V9", true)] [InlineData("Ethernet 3", "WireGuard Tunnel", true)]
+    public void VirtualAndVpnAdaptersAreNotCountedTwice(string name, string desc, bool isVirtual) => Assert.Equal(isVirtual, Modules.IsVirtualAdapter(name, desc));
+}
+
+public class WingetParserTests
+{
+    [Fact] public void RealSample()
+    {
+        var (p, skipped) = WingetParser.Parse(new[] {
+            "Name            Id               Version             Available            Source",
+            "--------------------------------------------------------------------------------",
+            "CapCut          ByteDance.CapCut 9.9.0.4252          10.0.0.4298          winget",
+            "Grok Bot 1.9.0  xAI.GrokBot      1.9.0               1.11.0               winget",
+            "Roblox Player   Roblox.Roblox    Unknown             0.747                winget",
+            "3 upgrades available." });
+        Assert.Equal(3, p.Count); Assert.Equal(0, skipped);
+        Assert.Equal(new WingetPackage("Grok Bot 1.9.0", "xAI.GrokBot", "1.9.0", "1.11.0", "winget"), p[1]);
+    }
+
+    [Fact] public void LocalizedHeaderLessThanVersionStoreIdAndTruncatedId()
+    {
+        var (p, skipped) = WingetParser.Parse(new[] {
+            "Ad        Kimlik          Sürüm    Mevcut  Kaynak", "-------------------------------------------------",
+            "Some App  Vendor.App      < 4.5.0  5.0.0   winget", "WhatsApp  9NKSQGP7F2NH    2.1      2.2     msstore",
+            "Long Name Vendor.LongPack… 1.0     2.0     winget", "3 yükseltme var." });
+        Assert.Equal(2, p.Count); Assert.Equal(1, skipped);
+        Assert.Equal("< 4.5.0", p[0].Current); Assert.Equal("msstore", p[1].Source);
+    }
+
+    [Fact] public void NoTableMeansNoPackages() => Assert.Empty(WingetParser.Parse(new[] { "No installed package found matching input criteria." }).packages);
+}
+
+/// <summary>New read-only modules against the real machine (CI runner).</summary>
+public class LiveModuleTests
+{
+    [Fact] public void DriverInventoryListsDrivers()
+    {
+        var r = DriverInventory.Scan();
+        Assert.NotEqual(OpStatus.Failed, r.Status); Assert.True(r.Rows.Count > 10, "drivers: " + r.Rows.Count);
+        Assert.All(r.Rows, row => Assert.Equal(DriverInventory.Columns.Length, row.Length));
+    }
+
+    [Fact] public void InstalledProgramsAreListed()
+    {
+        var r = InstalledPrograms.Scan();
+        Assert.True(r.Rows.Count > 5, "programs: " + r.Rows.Count);
+        Assert.All(r.Rows, row => { Assert.Equal(InstalledPrograms.Columns.Length, row.Length); Assert.False(string.IsNullOrWhiteSpace(row[0])); });
+    }
+
+    [Fact] public void ModulePagesProduceSections()
+    {
+        Assert.NotEmpty(Modules.SecuritySections()); Assert.NotEmpty(Modules.EnergySections());
+        Assert.NotEmpty(Modules.StorageSections()); Assert.NotEmpty(Modules.NetworkSections());
+        Assert.All(Modules.SecuritySections().SelectMany(s => s.Items), i => Assert.False(string.IsNullOrWhiteSpace(i.Display)));
+    }
+
+    [Fact] public void EveryColumnAndProblemCodeHasText()
+    {
+        foreach (var c in DriverInventory.Columns.Concat(InstalledPrograms.Columns).Concat(UpdateScanner.Columns)) Assert.True(Loc.Has(c), c);
+        foreach (var code in new[] { 1, 10, 22, 28, 31, 43, 45, 999 }) Assert.False(DriverInventory.CodeMeaning(code).StartsWith("dc."), code.ToString());
+    }
 }

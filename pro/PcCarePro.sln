@@ -1,0 +1,31 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PcCare.Core", "src\PcCare.Core\PcCare.Core.csproj", "{A1B6C1D2-0001-4E0A-9C11-000000000001}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PcCare.App", "src\PcCare.App\PcCare.App.csproj", "{A1B6C1D2-0002-4E0A-9C11-000000000002}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PcCare.Tests", "tests\PcCare.Tests\PcCare.Tests.csproj", "{A1B6C1D2-0003-4E0A-9C11-000000000003}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A1B6C1D2-0001-4E0A-9C11-000000000001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B6C1D2-0001-4E0A-9C11-000000000001}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B6C1D2-0001-4E0A-9C11-000000000001}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B6C1D2-0001-4E0A-9C11-000000000001}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B6C1D2-0002-4E0A-9C11-000000000002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B6C1D2-0002-4E0A-9C11-000000000002}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B6C1D2-0002-4E0A-9C11-000000000002}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B6C1D2-0002-4E0A-9C11-000000000002}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B6C1D2-0003-4E0A-9C11-000000000003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B6C1D2-0003-4E0A-9C11-000000000003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B6C1D2-0003-4E0A-9C11-000000000003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B6C1D2-0003-4E0A-9C11-000000000003}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

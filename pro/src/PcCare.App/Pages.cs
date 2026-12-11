@@ -78,10 +78,10 @@ internal sealed class DashboardPage : UserControl
     readonly Grid _scores = new();
     readonly Button _analyse = Ui.Btn(Loc.T("home.analyze"), true);
 
-    public DashboardPage(AppState state, Action<int> navigate)
+    public DashboardPage(AppState state, Action<string> navigate)
     {
         _state = state;
-        _ring.Track = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x29, 0x39, 0x4C));
+        _ring.Track = Ui.B("Track");
         _ring.Fill = Ui.B("Mint"); _ring.TextBrush = Ui.B("Text"); _ring.MutedBrush = Ui.B("Muted");
 
         var healthText = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(22, 0, 0, 0) };
@@ -92,7 +92,7 @@ internal sealed class DashboardPage : UserControl
         _analyse.Click += async (_, _) => await _state.AnalyseAsync();
         btns.Children.Add(_analyse);
         _analyse.Margin = new Thickness(0, 0, 9, 6);
-        var pc = Ui.Btn(Loc.T("nav.pc")); pc.Margin = new Thickness(0, 0, 0, 6); pc.Click += (_, _) => navigate(1);
+        var pc = Ui.Btn(Loc.T("nav.pc")); pc.Margin = new Thickness(0, 0, 0, 6); pc.Click += (_, _) => navigate("pc");
         btns.Children.Add(pc);
         healthText.Children.Add(btns);
         var ro = Ui.Text(Loc.T("home.readonly"), 11, "Muted"); ro.Margin = new Thickness(0, 10, 0, 0); healthText.Children.Add(ro);
@@ -152,7 +152,7 @@ internal sealed class DashboardPage : UserControl
         if (h is null) { _status.Text = _state.Busy ? Loc.T("home.analyzing") : Loc.T("unknown"); _status.Foreground = Ui.B("Muted"); _meta.Text = ""; }
         else
         {
-            _status.Text = h.Overall is null ? Loc.T("unknown") : h.Overall >= 85 ? Loc.T("home.good") : h.Overall >= 65 ? Loc.T("home.mid") : Loc.T("home.bad");
+            _status.Text = h.InsufficientData ? Loc.T("home.insufficient") : h.Overall is null ? Loc.T("unknown") : h.Overall >= 85 ? Loc.T("home.good") : h.Overall >= 65 ? Loc.T("home.mid") : Loc.T("home.bad");
             _status.Foreground = Ui.B(Ui.ScoreBrush(h.Overall));
             _meta.Text = $"{Loc.T("home.last")}: {_state.AnalysedAt:yyyy-MM-dd HH:mm}  ·  {Loc.T("home.coverage")}: {h.Measured} / {h.Total}";
         }
@@ -244,7 +244,7 @@ internal sealed class ComputerPage : UserControl
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.8, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
                 g.Children.Add(Ui.Text(it.Label, 13, "Muted"));
-                var v = Ui.Text(it.Value ?? Loc.T("unknown"), 13, it.Value is null ? "Warn" : "Text");
+                var v = Ui.Text(it.Display, 13, it.Value is null ? "Warn" : "Text");
                 Grid.SetColumn(v, 1); g.Children.Add(v);
                 sp.Children.Add(g);
             }
@@ -344,11 +344,205 @@ internal sealed class AboutPage : UserControl
         sp.Children.Add(Ui.Text("MahmutCandan PC Care PRO", 20, "Text", true));
         var sub = Ui.Text(Loc.T("app.sub"), 11, "Mint"); sub.Margin = new Thickness(0, 4, 0, 14); sp.Children.Add(sub);
         sp.Children.Add(Ui.Text($"{Loc.T("about.version")}: {ver}", 13, "Muted"));
-        foreach (var k in new[] { "about.text", "about.alpha", "about.privacy" }) { var t = Ui.Text(Loc.T(k), 14, k == "about.alpha" ? "Warn" : "Text"); t.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(t); }
+        foreach (var k in new[] { "about.text", "about.alpha", "about.planned", "about.privacy" }) { var t = Ui.Text(Loc.T(k), 14, k == "about.alpha" ? "Warn" : k == "about.planned" ? "Muted" : "Text"); t.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(t); }
         var sig = Ui.Text("MahmutCandan © 2026", 12, "Muted"); sig.Margin = new Thickness(0, 18, 0, 0); sp.Children.Add(sig);
         var root = new StackPanel();
         root.Children.Add(Ui.Header(Loc.T("about.title"), "Your Computer. Your Control."));
         root.Children.Add(Ui.Card(sp));
         Content = Ui.Scroll(root);
+    }
+}
+
+
+/// <summary>Cards of label/value rows loaded in the background, with refresh, filter and copy.</summary>
+internal sealed class SectionsPage : UserControl, ILoadable, IReportsStatus
+{
+    readonly Func<List<InfoSection>> _loader;
+    readonly WrapPanel _cards = new();
+    readonly TextBlock _stamp = Ui.Text("", 12, "Muted");
+    readonly TextBox _filter = new() { Width = 220, Style = (Style)Application.Current.Resources["Input"], Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _refresh = Ui.Btn(Loc.T("ui.refresh"), true);
+    List<InfoSection> _data = new();
+    bool _busy;
+    public string StatusLine { get; private set; } = "";
+
+    public SectionsPage(string titleKey, string subKey, Func<List<InfoSection>> loader)
+    {
+        _loader = loader;
+        var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+        _refresh.Margin = new Thickness(0, 0, 8, 0); _refresh.Click += async (_, _) => await LoadAsync();
+        var copy = Ui.Btn(Loc.T("ui.copy")); copy.Margin = new Thickness(0, 0, 12, 0);
+        copy.Click += (_, _) => { try { Clipboard.SetText(Exporter.ToText(_data, true)); _stamp.Text = Loc.T("ui.copied"); } catch { } };
+        System.Windows.Automation.AutomationProperties.SetName(_filter, Loc.T("ui.filter"));
+        _filter.ToolTip = Loc.T("ui.filter");
+        _filter.TextChanged += (_, _) => Render();
+        _stamp.VerticalAlignment = VerticalAlignment.Center;
+        bar.Children.Add(_refresh); bar.Children.Add(_filter); bar.Children.Add(copy); bar.Children.Add(_stamp);
+        var root = new StackPanel();
+        root.Children.Add(Ui.Header(Loc.T(titleKey), Loc.T(subKey)));
+        root.Children.Add(bar);
+        root.Children.Add(_cards);
+        Content = Ui.Scroll(root);
+        SizeChanged += (_, _) => Fit();
+        Loaded += async (_, _) => { if (_data.Count == 0) await LoadAsync(); };
+    }
+
+    Task? _loading;
+    /// <summary>Starts a load, or returns the one already running so callers can wait for it.</summary>
+    public Task LoadAsync() => _loading is { IsCompleted: false } ? _loading : (_loading = LoadCoreAsync());
+
+    async Task LoadCoreAsync()
+    {
+        if (_busy) return;
+        _busy = true; _refresh.IsEnabled = false; _stamp.Text = Loc.T("ui.scanning");
+        try
+        {
+            _data = await Task.Run(_loader);
+            int known = _data.Sum(s => s.Items.Count(i => i.IsKnown)), total = _data.Sum(s => s.Items.Count);
+            StatusLine = $"sections={_data.Count} known={known}/{total}";
+            _stamp.Text = $"{Loc.T("ui.lastScan")}: {DateTime.Now:HH:mm:ss}  ·  {Loc.T("home.coverage")}: {known} / {total}";
+        }
+        catch (Exception ex) { StatusLine = "ERROR " + ex.Message; _stamp.Text = ex.Message; _stamp.Foreground = Ui.B("Red"); }
+        finally { _busy = false; _refresh.IsEnabled = true; }
+        Render();
+    }
+
+    void Fit()
+    {
+        double w = Math.Max(320, (ActualWidth - 40) / (ActualWidth > 900 ? 2 : 1) - 14);
+        foreach (var c in _cards.Children.OfType<FrameworkElement>()) c.Width = w;
+    }
+
+    void Render()
+    {
+        _cards.Children.Clear();
+        var q = _filter.Text.Trim();
+        foreach (var sec in _data)
+        {
+            var items = q.Length == 0 ? sec.Items : sec.Items.Where(i => i.Label.Contains(q, StringComparison.CurrentCultureIgnoreCase) || i.Display.Contains(q, StringComparison.CurrentCultureIgnoreCase) || sec.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            if (items.Count == 0) continue;
+            var sp = new StackPanel();
+            var title = Ui.Text(sec.Title, 15, "Mint", true); title.Margin = new Thickness(0, 0, 0, 10); sp.Children.Add(title);
+            foreach (var it in items)
+            {
+                var g = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.8, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
+                g.Children.Add(Ui.Text(it.Label, 13, "Muted"));
+                var v = Ui.Text(it.Display, 13, it.Value is null ? "Warn" : "Text");
+                Grid.SetColumn(v, 1); g.Children.Add(v);
+                sp.Children.Add(g);
+            }
+            _cards.Children.Add(Ui.Card(sp, new Thickness(0, 0, 14, 14)));
+        }
+        Fit();
+    }
+}
+
+/// <summary>A scanned table (drivers, programs, updates) with notes, filter and CSV export. Read-only.</summary>
+internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
+{
+    readonly Func<TableResult> _loader;
+    readonly string[] _columns; readonly double[] _weights;
+    readonly StackPanel _rows = new(), _notes = new();
+    readonly TextBlock _stamp = Ui.Text("", 12, "Muted");
+    readonly TextBox _filter = new() { Width = 220, Style = (Style)Application.Current.Resources["Input"], Margin = new Thickness(0, 0, 8, 0) };
+    readonly Button _scan;
+    TableResult? _data;
+    bool _busy;
+    const int MaxRows = 1500;
+    public string StatusLine { get; private set; } = "";
+
+    public TablePage(string titleKey, string subKey, string[] columns, double[] weights, Func<TableResult> loader, bool autoLoad)
+    {
+        _loader = loader; _columns = columns; _weights = weights;
+        _scan = Ui.Btn(Loc.T(autoLoad ? "ui.refresh" : "ui.scan"), true);
+        _scan.Margin = new Thickness(0, 0, 8, 0); _scan.Click += async (_, _) => await LoadAsync();
+        var csv = Ui.Btn(Loc.T("ui.exportCsv")); csv.Margin = new Thickness(0, 0, 12, 0); csv.Click += (_, _) => SaveCsv();
+        _filter.ToolTip = Loc.T("ui.filter");
+        System.Windows.Automation.AutomationProperties.SetName(_filter, Loc.T("ui.filter"));
+        _filter.TextChanged += (_, _) => Render();
+        _stamp.VerticalAlignment = VerticalAlignment.Center;
+        var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
+        bar.Children.Add(_scan); bar.Children.Add(_filter); bar.Children.Add(csv); bar.Children.Add(_stamp);
+
+        var top = new StackPanel();
+        top.Children.Add(Ui.Header(Loc.T(titleKey), Loc.T(subKey)));
+        top.Children.Add(bar);
+        _notes.Margin = new Thickness(0, 0, 0, 10); top.Children.Add(_notes);
+        top.Children.Add(Row(_columns.Select(c => Loc.T(c)).ToArray(), header: true, alt: false));
+
+        var dock = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top); dock.Children.Add(top);
+        dock.Children.Add(Ui.Scroll(_rows));
+        Content = dock;
+        if (!autoLoad) _stamp.Text = Loc.T("ui.notScanned");
+        Loaded += async (_, _) => { if (autoLoad && _data is null) await LoadAsync(); };
+    }
+
+    Grid Row(string[] cells, bool header, bool alt)
+    {
+        var g = new Grid { Margin = new Thickness(0, 0, 0, 1) };
+        if (alt) g.Background = Ui.B("RowAlt");
+        for (int i = 0; i < _weights.Length; i++)
+        {
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(_weights[i], GridUnitType.Star) });
+            var text = i < cells.Length ? cells[i] : "";
+            var t = Ui.Text(text, header ? 11 : 13, header ? "Muted" : "Text", header, wrap: false);
+            t.Margin = new Thickness(8, header ? 4 : 7, 8, header ? 6 : 7);
+            if (!header && text.Length > 18) t.ToolTip = text;
+            Grid.SetColumn(t, i); g.Children.Add(t);
+        }
+        return g;
+    }
+
+    Task? _loading;
+    /// <summary>Starts a load, or returns the one already running so callers can wait for it.</summary>
+    public Task LoadAsync() => _loading is { IsCompleted: false } ? _loading : (_loading = LoadCoreAsync());
+
+    async Task LoadCoreAsync()
+    {
+        if (_busy) return;
+        _busy = true; _scan.IsEnabled = false; _stamp.Text = Loc.T("ui.scanning"); _stamp.Foreground = Ui.B("Muted");
+        try
+        {
+            _data = await Task.Run(_loader);
+            StatusLine = $"rows={_data.Rows.Count} status={_data.Status} notes={_data.Notes.Count}";
+        }
+        catch (Exception ex)
+        {
+            _data = new TableResult { Status = OpStatus.Failed };
+            _data.Notes.Add("[!!] " + ex.Message);
+            StatusLine = "ERROR " + ex.Message;
+        }
+        finally { _busy = false; _scan.IsEnabled = true; }
+        Render();
+    }
+
+    void Render()
+    {
+        _rows.Children.Clear(); _notes.Children.Clear();
+        if (_data is null) return;
+        foreach (var n in _data.Notes)
+        {
+            var brush = n.StartsWith("[!!]") ? "Red" : n.StartsWith("[?]") ? "Warn" : n.StartsWith("[OK]") ? "Mint" : "Muted";
+            var t = Ui.Text(n, 12, brush); t.Margin = new Thickness(0, 0, 0, 4); _notes.Children.Add(t);
+        }
+        var q = _filter.Text.Trim();
+        var rows = q.Length == 0 ? _data.Rows : _data.Rows.Where(r => r.Any(c => c.Contains(q, StringComparison.CurrentCultureIgnoreCase))).ToList();
+        int shown = 0;
+        foreach (var r in rows) { if (shown >= MaxRows) break; _rows.Children.Add(Row(r, header: false, alt: shown % 2 == 1)); shown++; }
+        var status = _data.Status == OpStatus.Succeeded ? "" : "  ·  " + Loc.T("st." + _data.Status);
+        _stamp.Text = $"{Loc.T("ui.lastScan")}: {_data.ScannedAt:HH:mm:ss}  ·  {shown} / {_data.Rows.Count} {Loc.T("ui.rows")}{status}";
+        _stamp.Foreground = Ui.B(_data.Status == OpStatus.Failed ? "Red" : _data.Status == OpStatus.Succeeded ? "Muted" : "Warn");
+    }
+
+    void SaveCsv()
+    {
+        if (_data is null || _data.Rows.Count == 0) return;
+        var dlg = new SaveFileDialog { FileName = $"PC-Care-PRO-{DateTime.Now:yyyyMMdd-HHmm}.csv", Filter = "CSV (*.csv)|*.csv" };
+        if (dlg.ShowDialog() != true) return;
+        try { File.WriteAllText(dlg.FileName, Exporter.TableToCsv(_columns.Select(c => Loc.T(c)), _data.Rows), new UTF8Encoding(true)); _stamp.Text = $"{Loc.T("pc.saved")}: {dlg.FileName}"; }
+        catch (Exception ex) { _stamp.Text = $"{Loc.T("pc.saveFail")}: {ex.Message}"; _stamp.Foreground = Ui.B("Red"); }
     }
 }

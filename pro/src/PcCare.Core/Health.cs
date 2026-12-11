@@ -34,6 +34,8 @@ public sealed class HealthResult
     public int? Stability { get; set; }
     public int Measured { get; set; }
     public int Total { get; set; }
+    /// <summary>True when fewer than half of the inputs could be measured: no overall score is given then.</summary>
+    public bool InsufficientData { get; set; }
     public List<Finding> Findings { get; } = new();
 }
 
@@ -97,6 +99,9 @@ public static class HealthEngine
         void Add(int? v, double w) { if (v is not null) { sum += v.Value * w; weight += w; } }
         Add(r.Security, 0.30); Add(r.Stability, 0.30); Add(r.Hardware, 0.25); Add(r.Performance, 0.15);
         r.Overall = weight == 0 ? null : (int)Math.Round(sum / weight);
+        // Not enough evidence: say "cannot be calculated" instead of presenting a number.
+        if (r.Total > 0 && r.Measured * 2 < r.Total) { r.InsufficientData = true; r.Overall = null; }
+        if (r.Overall is not null && r.Security is null) r.Findings.Add(new(Severity.Warning, Loc.T("f.secUnknown"), "security"));
         r.Findings.Sort((a, b) => b.Severity.CompareTo(a.Severity));
         return r;
     }

@@ -8,6 +8,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      APPVER: 2.0.0-alpha.2
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -17,30 +19,51 @@ jobs:
         continue-on-error: true
         shell: powershell
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1
-      - name: PRO build
+      - name: PRO build (solution)
         continue-on-error: true
         shell: pwsh
         run: |
           dotnet --version | Out-File pro/BUILD-LOG.txt
-          dotnet build pro/src/PcCare.App/PcCare.App.csproj -c Release -nologo 2>&1 | Select-String -Pattern 'error|warning CS|Build succeeded|Warning\(s\)|Error\(s\)|Elapsed' | ForEach-Object { $_.Line -replace [regex]::Escape($pwd.Path + '\'), '' } | Select-Object -Unique -First 80 | Out-File pro/BUILD-LOG.txt -Append
+          dotnet build pro/PcCarePro.sln -c Release -nologo 2>&1 | Select-String -Pattern 'error|warning CS|Build succeeded|Warning\(s\)|Error\(s\)|Elapsed' | ForEach-Object { $_.Line -replace [regex]::Escape($pwd.Path + '\'), '' } | Select-Object -Unique -First 80 | Out-File pro/BUILD-LOG.txt -Append
       - name: PRO tests
         continue-on-error: true
         shell: pwsh
         run: |
-          dotnet test pro/tests/PcCare.Tests/PcCare.Tests.csproj -c Release -nologo --logger "console;verbosity=normal" 2>&1 | Select-String -Pattern 'Passed |Failed |Skipped |Error Message|Assert|error|Total tests|Passed:|Failed:|Test Run|^\s+at PcCare' | ForEach-Object { $_.Line } | Select-Object -First 200 | Out-File pro/TEST-RESULTS.txt
-      - name: PRO publish, screenshots and package
+          dotnet test pro/tests/PcCare.Tests/PcCare.Tests.csproj -c Release -nologo --logger "console;verbosity=normal" 2>&1 | Select-String -Pattern 'Passed |Failed |Skipped |Error Message|Assert|error|Total tests|Passed:|Failed:|Test Run|^\s+at PcCare|Expected|Actual' | ForEach-Object { $_.Line } | Select-Object -First 260 | Out-File pro/TEST-RESULTS.txt
+      - name: PRO publish and screenshots
         continue-on-error: true
         shell: pwsh
         run: |
           Remove-Item pro/shots, pro/dist -Recurse -Force -ErrorAction SilentlyContinue
-          dotnet publish pro/src/PcCare.App/PcCare.App.csproj -c Release -r win-x64 --self-contained false -o out -nologo | Select-Object -Last 2
-          New-Item -ItemType Directory pro/shots, pro/dist -Force | Out-Null
-          foreach ($l in 'tr','en') {
-            $p = Start-Process -FilePath out\MCPCCarePro.exe -ArgumentList '--lang', $l, '--screenshot', "$pwd\pro\shots" -PassThru
-            if (-not $p.WaitForExit(120000)) { $p.Kill(); "timeout $l" | Out-File "pro/shots/error-timeout-$l.txt" }
+          dotnet publish pro/src/PcCare.App/PcCare.App.csproj -c Release -r win-x64 --self-contained false -o out -nologo | Select-Object -Last 1
+          New-Item -ItemType Directory pro/shots -Force | Out-Null
+          $runs = @(@('--lang','tr'), @('--lang','en','--quick'), @('--lang','tr','--theme','light','--quick'))
+          foreach ($r in $runs) {
+            $a = @($r) + @('--screenshot', "$pwd\pro\shots")
+            $p = Start-Process -FilePath out\MCPCCarePro.exe -ArgumentList $a -PassThru
+            if (-not $p.WaitForExit(600000)) { $p.Kill(); "timeout $($r -join ' ')" | Out-File "pro/shots/error-timeout-$($r -join '').txt" }
           }
-          Get-ChildItem out | ForEach-Object { '{0,10}  {1}' -f $_.Length, $_.Name } | Out-File pro/dist/FILES.txt
-          Compress-Archive -Path out\* -DestinationPath pro/dist/MC-PC-Care-PRO-alpha-win-x64.zip -Force
+      - name: PRO release packages (portable, installer, source)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory rel -Force | Out-Null
+          dotnet publish pro/src/PcCare.App/PcCare.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out-sc -nologo | Select-Object -Last 1
+          Copy-Item out-sc\MCPCCarePro.exe "rel\MC-PC-Care-PRO-$env:APPVER-portable-win-x64.exe"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Select-Object -Last 2 }
+          $log = @()
+          if (Test-Path $iscc) {
+            & $iscc /Qp "/DAppVer=$env:APPVER" "/DSrc=$pwd\out-sc" "/O$pwd\rel" pro\installer\setup.iss 2>&1 | Select-Object -Last 5 | ForEach-Object { $log += "iscc: $_" }
+            $log += "iscc exit code: $LASTEXITCODE"
+          } else { $log += 'Inno Setup not available on the runner: installer NOT built' }
+          git archive --format=zip -o "rel\MC-PC-Care-PRO-$env:APPVER-source.zip" HEAD
+          $smoke = Start-Process -FilePath "rel\MC-PC-Care-PRO-$env:APPVER-portable-win-x64.exe" -ArgumentList '--lang','en','--quick','--screenshot',"$pwd\smoke" -PassThru
+          if ($smoke.WaitForExit(180000)) { $log += "portable self-contained exe smoke test: exit $($smoke.ExitCode), screenshots $(@(Get-ChildItem smoke -Filter *.png -ErrorAction SilentlyContinue).Count)" } else { $smoke.Kill(); $log += 'portable smoke test: TIMEOUT' }
+          $sums = Get-ChildItem rel -File | ForEach-Object { '{0}  {1}  {2:N1} MB' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name, ($_.Length / 1MB) }
+          $sums | Out-File rel\SHA256SUMS.txt -Encoding utf8
+          New-Item -ItemType Directory pro/dist -Force | Out-Null
+          @("version $env:APPVER  commit $(git rev-parse --short HEAD)", 'signed: NO (no code-signing certificate available)') + $log + $sums | Out-File pro/dist/RELEASE-BUILD.txt -Encoding utf8
       - name: Publish results to the branch
         if: always()
         shell: bash
@@ -48,5 +71,20 @@ jobs:
           git config user.name "pc-care-ci"
           git config user.email "ci@users.noreply.github.com"
           git add -f TEST-RESULTS.txt pro/BUILD-LOG.txt pro/TEST-RESULTS.txt pro/shots pro/dist || true
-          git commit -m "ci: results [skip ci]" || exit 0
-          git push
+          git commit -m "ci: results [skip ci]" || true
+          git push || true
+      - name: Publish release packages to the builds branch
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -d rel ] || exit 0
+          cd rel
+          git init -q
+          git checkout -q --orphan builds
+          git config user.name "pc-care-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -q -m "build ${APPVER} from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" builds

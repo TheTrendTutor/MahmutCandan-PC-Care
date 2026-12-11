@@ -45,7 +45,8 @@ internal static class Native
 
     static long _rx = -1, _tx = -1; static DateTime _netAt;
 
-    /// <summary>Bytes per second (down, up) over all active physical-looking interfaces; null on the first call.</summary>
+    /// <summary>Bytes per second (down, up) over the active physical interfaces; null on the first call,
+    /// after a counter reset and when the adapter set changes (sleep/wake, cable, Wi-Fi switch).</summary>
     public static (double down, double up)? NetworkRate()
     {
         try
@@ -55,6 +56,8 @@ internal static class Native
             {
                 if (n.OperationalStatus != OperationalStatus.Up) continue;
                 if (n.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel) continue;
+                // VPN and virtual adapters carry traffic that is already counted on the physical adapter.
+                if (PcCare.Core.Modules.IsVirtualAdapter(n.Name, n.Description)) continue;
                 var s = n.GetIPStatistics();
                 rx += s.BytesReceived; tx += s.BytesSent;
             }

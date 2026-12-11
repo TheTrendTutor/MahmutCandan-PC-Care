@@ -10,7 +10,7 @@ public static class Exporter
 {
     public const string Masked = "***";
 
-    static string Val(InfoItem i, bool mask) => i.Value is null ? Loc.T("unknown") : (mask && i.Sensitive ? Masked : i.Value);
+    static string Val(InfoItem i, bool mask) => i.Value is null ? i.Display : (mask && i.Sensitive ? Masked : i.Value);
 
     public static string ToText(IEnumerable<InfoSection> sections, bool mask)
     {
@@ -25,7 +25,20 @@ public static class Exporter
         return sb.ToString();
     }
 
-    static string Csv(string s) => "\"" + s.Replace("\"", "\"\"") + "\"";
+    /// <summary>Quotes a CSV cell. Cells that a spreadsheet would run as a formula (= + - @, tab, CR) get a leading apostrophe.</summary>
+    public static string Csv(string s)
+    {
+        if (s.Length > 0 && "=+-@\t\r".IndexOf(s[0]) >= 0) s = "'" + s;
+        return "\"" + s.Replace("\"", "\"\"") + "\"";
+    }
+
+    public static string TableToCsv(IEnumerable<string> headers, IEnumerable<string[]> rows)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Join(",", headers.Select(Csv)));
+        foreach (var r in rows) sb.AppendLine(string.Join(",", r.Select(c => Csv(c ?? ""))));
+        return sb.ToString();
+    }
 
     public static string ToCsv(IEnumerable<InfoSection> sections, bool mask)
     {
@@ -41,7 +54,7 @@ public static class Exporter
         {
             key = s.Key,
             title = s.Title,
-            items = s.Items.Select(i => new { label = i.Label, value = i.Value is null ? null : (mask && i.Sensitive ? Masked : i.Value), known = i.Value is not null })
+            items = s.Items.Select(i => new { label = i.Label, value = i.Value is null ? null : (mask && i.Sensitive ? Masked : i.Value), known = i.Value is not null, state = i.State.ToString() })
         });
         return JsonSerializer.Serialize(new { product = "MahmutCandan PC Care PRO", generated = DateTime.Now.ToString("s"), masked = mask, sections = data },
             new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });

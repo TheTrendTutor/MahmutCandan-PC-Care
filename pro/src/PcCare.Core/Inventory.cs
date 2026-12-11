@@ -84,7 +84,8 @@ public static class Inventory
         sec.Add(Loc.T("l.bios"), bios?.Str("SMBIOSBIOSVersion"));
         sec.Add(Loc.T("l.biosDate"), Fmt.Date(bios?.Date("ReleaseDate")));
         sec.Add(Loc.T("l.secureBoot"), Loc.OnOff(SecureBoot()));
-        sec.Add(Loc.T("l.tpm"), TpmText());
+        var tpm = TpmText(out var tpmState);
+        sec.Add(Loc.T("l.tpm"), tpm, whenMissing: tpmState);
         sec.Add(Loc.T("l.virt"), Loc.YesNo(cpu?.Flag("VirtualizationFirmwareEnabled")));
         sec.Add(Loc.T("l.hypervisor"), Loc.YesNo(cs?.Flag("HypervisorPresent")));
     }
@@ -108,9 +109,10 @@ public static class Inventory
         return rows.Count > 0;
     }
 
-    static string? TpmText()
+    public static string? TpmText(out InfoState state)
     {
-        var rows = Wmi.Query(@"root\cimv2\Security\MicrosoftTpm", "Win32_Tpm");
+        var rows = Wmi.Query(@"root\cimv2\Security\MicrosoftTpm", "Win32_Tpm", null, out var st);
+        state = st.ToInfoState();
         if (rows is null) return null;
         if (rows.Count == 0) return Loc.T("no");
         var spec = rows[0].Str("SpecVersion");
@@ -148,7 +150,7 @@ public static class Inventory
             var name = g.Str("Name");
             if (name is not null) s.Gpus.Add(name);
             sec.Add(Loc.T("l.model"), name);
-            sec.Add(Loc.T("l.vram"), Fmt.Bytes(VideoMemory(name, g.Num("AdapterRAM"))));
+            sec.Add(Loc.T("l.vram"), Fmt.Bytes(VideoMemory(name, g.Str("PNPDeviceID"), g.Num("AdapterRAM"))));
             sec.Add(Loc.T("l.driver"), g.Str("DriverVersion"));
             sec.Add(Loc.T("l.driverDate"), Fmt.Date(g.Date("DriverDate")));
             var w = g.Num("CurrentHorizontalResolution"); var h = g.Num("CurrentVerticalResolution"); var hz = g.Num("CurrentRefreshRate");
@@ -157,19 +159,23 @@ public static class Inventory
     }
 
     /// <summary>Win32_VideoController.AdapterRAM is a 32-bit field and wrong above 4 GB; the registry has the 64-bit value.</summary>
-    static ulong? VideoMemory(string? name, ulong? wmiValue)
+    static ulong? VideoMemory(string? name, string? pnpId, ulong? wmiValue)
     {
         try
         {
             using var cls = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
-            if (cls is not null && name is not null)
+            if (cls is not null && (name is not null || pnpId is not null))
             {
                 foreach (var sub in cls.GetSubKeyNames())
                 {
                     if (sub.Length != 4) continue;
                     using var k = cls.OpenSubKey(sub);
                     if (k is null) continue;
-                    if (!string.Equals(Convert.ToString(k.GetValue("DriverDesc")), name, StringComparison.OrdinalIgnoreCase)) continue;
+                    // Prefer the hardware id (two different GPUs can share a driver description); fall back to the name.
+                    var match = Convert.ToString(k.GetValue("MatchingDeviceId"));
+                    bool byId = !string.IsNullOrEmpty(match) && pnpId is not null && pnpId.StartsWith(match, StringComparison.OrdinalIgnoreCase);
+                    bool byName = string.Equals(Convert.ToString(k.GetValue("DriverDesc")), name, StringComparison.OrdinalIgnoreCase);
+                    if (!byId && !(byName && (string.IsNullOrEmpty(match) || pnpId is null))) continue;
                     var q = k.GetValue("HardwareInformation.qwMemorySize");
                     if (q is long l && l > 0) return (ulong)l;
                     if (q is byte[] b && b.Length >= 8) return BitConverter.ToUInt64(b, 0);
@@ -202,14 +208,15 @@ public static class Inventory
         }
     }
 
-    public sealed record DiskInfo(string? Name, string? Media, ulong? Size, int? Health, string? Bus, string? Firmware, int? TempC, int? WearPercent, ulong? PowerOnHours);
+    public sealed record DiskInfo(string? Name, string? Media, ulong? Size, int? Health, string? Bus, string? Firmware, int? TempC, int? WearPercent, ulong? PowerOnHours, InfoState DetailState = InfoState.Unknown);
 
     public static List<DiskInfo>? PhysicalDisks()
     {
         const string ns = @"root\Microsoft\Windows\Storage";
         var disks = Wmi.Query(ns, "MSFT_PhysicalDisk");
         if (disks is null) return null;
-        var rel = Wmi.Query(ns, "MSFT_StorageReliabilityCounter");   // needs administrator; null => unknown
+        var rel = Wmi.Query(ns, "MSFT_StorageReliabilityCounter", null, out var relStatus);   // needs administrator
+        var detail = rel is null ? relStatus.ToInfoState() : InfoState.Unknown;
         var list = new List<DiskInfo>();
         foreach (var d in disks)
         {
@@ -219,7 +226,7 @@ public static class Inventory
             var bus = d.Num("BusType") switch { 17UL => "NVMe", 11UL => "SATA", 7UL => "USB", 10UL => "SAS", 8UL => "RAID", 12UL => "SD", 15UL => "Virtual", _ => null };
             int? temp = r?.Num("Temperature") is ulong t && t > 0 && t < 120 ? (int)t : null;
             int? wear = r?.Num("Wear") is ulong w && w <= 100 ? (int)w : null;
-            list.Add(new DiskInfo(d.Str("FriendlyName"), media, d.Num("Size"), d.Num("HealthStatus") is ulong h ? (int)h : null, bus, d.Str("FirmwareVersion"), temp, wear, r?.Num("PowerOnHours")));
+            list.Add(new DiskInfo(d.Str("FriendlyName"), media, d.Num("Size"), d.Num("HealthStatus") is ulong h ? (int)h : null, bus, d.Str("FirmwareVersion"), temp, wear, r?.Num("PowerOnHours"), detail));
         }
         return list;
     }
@@ -238,9 +245,9 @@ public static class Inventory
                 sec.Add(Loc.T("l.model"), string.Join(" · ", new[] { d.Name, d.Media, d.Bus, Fmt.Bytes(d.Size) }.Where(x => !string.IsNullOrWhiteSpace(x))));
                 sec.Add(Loc.T("l.health"), d.Health switch { 0 => Loc.T("h.healthy"), 1 => Loc.T("h.warning"), 2 => Loc.T("h.unhealthy"), _ => null });
                 sec.Add(Loc.T("l.firmware"), d.Firmware);
-                sec.Add(Loc.T("l.temp"), d.TempC is null ? null : d.TempC + " °C");
-                sec.Add(Loc.T("l.wear"), d.WearPercent is null ? null : "%" + d.WearPercent);
-                sec.Add(Loc.T("l.hours"), d.PowerOnHours?.ToString());
+                sec.Add(Loc.T("l.temp"), d.TempC is null ? null : d.TempC + " °C", whenMissing: d.DetailState);
+                sec.Add(Loc.T("l.wear"), d.WearPercent is null ? null : "%" + d.WearPercent, whenMissing: d.DetailState);
+                sec.Add(Loc.T("l.hours"), d.PowerOnHours?.ToString(), whenMissing: d.DetailState);
             }
             if (total > 0) s.StorageBytes = total;
         }
@@ -278,9 +285,10 @@ public static class Inventory
         }
     }
 
-    public sealed record BatteryInfo(int? ChargePercent, bool? OnAc, ulong? DesignMwh, ulong? FullMwh, ulong? Cycles)
+    public sealed record BatteryInfo(int? ChargePercent, PowerStatus Power, ulong? DesignMwh, ulong? FullMwh, ulong? Cycles, int? MinutesToFull = null)
     {
-        public int? HealthPercent => DesignMwh is null or 0 || FullMwh is null ? null : (int)Math.Min(100, Math.Round(FullMwh.Value * 100.0 / DesignMwh.Value));
+        /// <summary>Unknown when the design capacity is missing or zero; never above 100.</summary>
+        public int? HealthPercent => DesignMwh is null or 0 || FullMwh is null or 0 ? null : (int)Math.Min(100, Math.Round(FullMwh.Value * 100.0 / DesignMwh.Value));
     }
 
     /// <summary>Returns null when the device has no battery.</summary>
@@ -288,12 +296,27 @@ public static class Inventory
     {
         var b = Wmi.Query(Cim, "Win32_Battery")?.FirstOrDefault();
         if (b is null) return null;
+        var power = Power.Read();
         var full = Wmi.Query(@"root\wmi", "BatteryFullChargedCapacity")?.FirstOrDefault()?.Num("FullChargedCapacity");
         var design = Wmi.Query(@"root\wmi", "BatteryStaticData")?.FirstOrDefault()?.Num("DesignedCapacity");
         var cycles = Wmi.Query(@"root\wmi", "BatteryCycleCount")?.FirstOrDefault()?.Num("CycleCount");
-        var status = b.Num("BatteryStatus");
-        bool? onAc = status is null ? null : status != 1UL && status != 4UL && status != 5UL;
-        return new BatteryInfo(b.Num("EstimatedChargeRemaining") is ulong c ? (int)c : null, onAc, design, full, cycles is 0 ? null : cycles);
+        int? pct = power.Percent ?? (b.Num("EstimatedChargeRemaining") is ulong c && c <= 100 ? (int)c : null);
+        // Win32_Battery.TimeToFullCharge is in minutes; firmware often reports a huge sentinel when it does not know.
+        var ttf = b.Num("TimeToFullCharge");
+        int? toFull = power.Charge == ChargeState.Charging && ttf is > 0 and < 1440 ? (int)ttf.Value : null;
+        return new BatteryInfo(pct, power, design is 0 ? null : design, full is 0 ? null : full, cycles is 0 ? null : cycles, toFull);
+    }
+
+    public static void AddBatteryItems(InfoSection sec, BatteryInfo bat)
+    {
+        sec.Add(Loc.T("l.charge"), bat.ChargePercent is null ? null : "%" + bat.ChargePercent);
+        sec.Add(Loc.T("l.batStatus"), bat.Power.Charge == ChargeState.Unknown ? null : Power.ChargeText(bat.Power.Charge));
+        if (bat.Power.Charge == ChargeState.Discharging) sec.Add(Loc.T("l.remaining"), Power.Duration(bat.Power.Remaining));
+        if (bat.Power.Charge == ChargeState.Charging) sec.Add(Loc.T("l.toFull"), bat.MinutesToFull is null ? null : Power.Duration(TimeSpan.FromMinutes(bat.MinutesToFull.Value)));
+        sec.Add(Loc.T("l.design"), bat.DesignMwh is null ? null : (bat.DesignMwh.Value / 1000.0).ToString("0.#") + " Wh");
+        sec.Add(Loc.T("l.full"), bat.FullMwh is null ? null : (bat.FullMwh.Value / 1000.0).ToString("0.#") + " Wh");
+        sec.Add(Loc.T("l.batHealth"), bat.HealthPercent is null ? null : "%" + bat.HealthPercent);
+        sec.Add(Loc.T("l.cycles"), bat.Cycles?.ToString());
     }
 
     static void Battery(Snapshot s)
@@ -301,13 +324,7 @@ public static class Inventory
         var bat = ReadBattery();
         s.HasBattery = bat is not null;
         if (bat is null) return;   // desktops: no battery section at all
-        var sec = Section(s, "battery");
-        sec.Add(Loc.T("l.charge"), bat.ChargePercent is null ? null : "%" + bat.ChargePercent);
-        sec.Add(Loc.T("l.batStatus"), bat.OnAc is null ? null : (bat.OnAc.Value ? Loc.T("l.charging") : Loc.T("l.discharging")));
-        sec.Add(Loc.T("l.design"), bat.DesignMwh is null ? null : (bat.DesignMwh.Value / 1000.0).ToString("0.#") + " Wh");
-        sec.Add(Loc.T("l.full"), bat.FullMwh is null ? null : (bat.FullMwh.Value / 1000.0).ToString("0.#") + " Wh");
-        sec.Add(Loc.T("l.batHealth"), bat.HealthPercent is null ? null : "%" + bat.HealthPercent);
-        sec.Add(Loc.T("l.cycles"), bat.Cycles?.ToString());
+        AddBatteryItems(Section(s, "battery"), bat);
     }
 
     public static bool PendingReboot()
@@ -342,10 +359,6 @@ public static class Inventory
     static void Security(Snapshot s)
     {
         var sec = Section(s, "security");
-        var h = HealthCollector.Collect();
-        sec.Add(Loc.T("l.defender"), h.DefenderManaged == false ? Loc.T("unknown") : Loc.OnOff(h.RealtimeProtection));
-        sec.Add(Loc.T("l.sig"), h.SignatureAgeDays is null ? null : $"{h.SignatureAgeDays} {Loc.T("d.daysOld")}");
-        sec.Add(Loc.T("l.firewall"), Loc.OnOff(h.FirewallAllOn));
-        sec.Add(Loc.T("l.secureBoot"), Loc.OnOff(h.SecureBoot));
+        foreach (var i in Modules.SecurityItems()) sec.Items.Add(i);
     }
 }
