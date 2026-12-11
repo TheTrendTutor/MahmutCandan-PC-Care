@@ -20,7 +20,7 @@ public static class Wmi
             var list = new List<Dictionary<string, object?>>();
             var wql = "SELECT * FROM " + cls + (where is null ? "" : " WHERE " + where);
             var scope = new ManagementScope(ns, new ConnectionOptions { Timeout = TimeSpan.FromSeconds(timeoutSeconds) });
-            var options = new EnumerationOptions { Timeout = TimeSpan.FromSeconds(timeoutSeconds), ReturnImmediately = true, Rewindable = false };
+            var options = new System.Management.EnumerationOptions { Timeout = TimeSpan.FromSeconds(timeoutSeconds), ReturnImmediately = true, Rewindable = false };
             using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(wql), options);
             using var col = searcher.Get();
             foreach (ManagementBaseObject o in col)
