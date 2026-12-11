@@ -1,0 +1,4 @@
+# version 2.0.0-alpha.4  commit c91291744e72dcd67e295c8a5862de54943f47fb  runner Microsoft Windows Server 2025 Datacenter 10.0.26100.0  UNSIGNED DEVELOPMENT BUILD - not for distribution
+bb35e9528f8c27487a8dcbae4004aba7868519dbf309e937bd00a657e8b11159  MC-PC-Care-PRO-2.0.0-alpha.4-portable-win-x64.exe  58.9 MB
+b1de86fa009ce241a7cd39acada7dbdb83c954437ff21042c88b69706be6269f  MC-PC-Care-PRO-2.0.0-alpha.4-setup-win-x64.exe  54.1 MB
+6128acb26906f09f8a856165ace643d9f7c5580ffed860a0f3212a1b9f0c1c1f  MC-PC-Care-PRO-2.0.0-alpha.4-source.zip  2.7 MB
