@@ -1,1 +1,0 @@
-runs=3 failedRuns=0 png=36 (expected 36) okFiles=3 (expected 3)
