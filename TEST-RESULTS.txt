@@ -1,5 +1,5 @@
 MahmutCandan PC Care - test run
-Date (UTC): 2026-12-11 07:45
+Date (UTC): 2026-12-11 07:46
 OS: Microsoft Windows Server 2025 Datacenter 10.0.26100 | PowerShell 5.1.26100.33822 | Culture en-US
 Administrator: True
 
@@ -47,93 +47,94 @@ PASS  error stream -> attention
 PASS  clean run -> done
 
 --- 8. Read-only tasks run on this machine
-      strings: type= count=0 sample=[] psS=[none]
-PASS  JobInfo runs (lines: 13, errors: 0)
-        | : runnervmadfh8
-        | : Microsoft Windows Server 2025 Datacenter (10.0.26100)
+PASS  text table available to tasks
+PASS  JobInfo runs (lines: 14, errors: 0)
+        | Computer: runnervm97w80
+        | Operating system: Microsoft Windows Server 2025 Datacenter (10.0.26100)
         | CPU: AMD EPYC 7763 64-Core Processor
-        | RAM: 16 GB  (: 13.3 GB)
-        | : 0d 0h 2m
-        |  C:  29.6 / 149.9 GB  (20%)
-        |  D:  147 / 150 GB  (98%)
-        | Windows Defender: 
-        | : 
-        | : 12/10/2026 20:55:14
-        |  (Domain): 
-        |  (Private): 
-        |  (Public): 
+        | RAM: 16 GB  (free: 13.3 GB)
+        | Uptime: 0d 0h 2m
+        | Disk C:  29.7 / 149.9 GB free (20%)
+        | Disk D:  147 / 150 GB free (98%)
+        | Windows Defender: On
+        | Real-time protection: OFF
+        | Virus definitions date: 12/07/2026 17:33:21
+        |   [?] Virus definitions are older than 3 days; they will update when you scan.
+        | Firewall (Domain): On
+        | Firewall (Private): On
+        | Firewall (Public): On
 PASS  JobHealth runs (lines: 16, errors: 0)
-        | [OK]  C: %20
-        | [OK]  D: %98
-        | [OK] : Healthy (Msft Virtual Disk)
-        | [OK] : Healthy (Msft Virtual Disk)
-        | [OK] : 0
-        | [OK] : %17
-        | [!!] : 
-        | [OK] : 0
-        | [OK] : 
-        | [OK] : 
-        | [OK] : 0
-        | [OK] : 3
+        | [OK] Free disk space C: %20
+        | [OK] Free disk space D: %98
+        | [OK] Disk health: Healthy (Msft Virtual Disk)
+        | [OK] Disk health: Healthy (Msft Virtual Disk)
+        | [OK] Uptime (days): 0
+        | [OK] RAM usage: %17
+        | [!!] Real-time protection: OFF
+        | [OK] Virus definition age (days): 3
+        | [OK] Firewall: On
+        | [OK] Pending restart: no
+        | [OK] Unexpected shutdowns (last 14 days): 0
+        | [OK] Startup program count: 3
         | 
-        | : 85 / 100
+        | HEALTH SCORE: 85 / 100
 PASS  JobCrash runs (lines: 16, errors: 0)
-        | : 2026-12-11 07:43
+        | Last boot: 2026-12-11 07:44
         | 
-        | ==  ==
-        |   [OK] 
+        | == Unexpected shutdowns (last 14 days) ==
+        |   [OK] No unexpected shutdown recorded in the last 14 days.
         | 
-        | ==  ==
-        |   2026-12-11 07:43  [volmgr 46]  Crash dump initialization failed!
+        | == Disk errors ==
+        |   2026-12-11 07:44  [volmgr 46]  Crash dump initialization failed!
         | 
-        | ==  ==
+        | == Crash dump files ==
         |   -
         | 
-        | ==  ==
+        | == Graphics driver ==
         |   Microsoft Hyper-V Video  |  10.0.26100.1150  (2006-06-21)
-        |   [?] 
+        |   [?] Driver is older than 6 months; updating is recommended.
 PASS  JobDisk runs (lines: 3, errors: 0)
-        | :
-        |   Msft Virtual Disk | Unspecified | 150 GB | : Healthy
-        |   Msft Virtual Disk | Unspecified | 150 GB | : Healthy
+        | Physical disks:
+        |   Msft Virtual Disk | Unspecified | 150 GB | Health: Healthy
+        |   Msft Virtual Disk | Unspecified | 150 GB | Health: Healthy
 PASS  JobTrace runs (lines: 22, errors: 0)
+        | [!!] suspicious   [?] check   [OK] normal
         | 
-        | 
-        | ==  ==
+        | == Startup programs ==
         |   [OK] Service Fabric Local Cluster Manager  ->  C:\PROGRA~1\MICROS~4\SERVIC~1\Tools\SERVIC~2\SERVIC~1.EXE 
         |   [OK] AzureArcSetup  ->  %windir%\AzureArcSetup\Systray\AzureArcSysTray.exe
         |   [OK] SecurityHealth  ->  %windir%\system32\SecurityHealthSystray.exe
         | 
-        | ==  ==
-        |   [OK] 
+        | == Scheduled tasks ==
+        |   [OK] Nothing suspicious.
         | 
-        | ==  ==
-        |   [!!] 10.1.0.26 runnervmadfh8.olgf4p5uuymexbhg3consfckad.cx.internal.cloudapp.net runnervmadfh8   ()
+        | == Hosts file ==
+        |   [!!] 10.1.0.100 runnervm97w80.c5dam0qjnfsefkc3bjzldlum2d.dx.internal.cloudapp.net runnervm97w80   (REDIRECT (suspicious if you did not add it))
         | 
-        | ==  ==
+        | == Proxy setting ==
 PASS  JobHistory runs (lines: 1, errors: 0)
-        | [OK] 
+        | [OK] No threat history recorded.
 PASS  JobPending runs (lines: 1, errors: 0)
-        | [OK] 
-PASS  JobWingetList runs (lines: 61, errors: 0)
-        | 
+        | [OK] No restart needed.
+PASS  JobWingetList runs (lines: 49, errors: 0)
+        | Programs with updates:
         |   The `msstore` source requires that you view the following agreements before using.
         |   Terms of Transaction: https://aka.ms/microsoft-store-terms-of-transaction
         |   The source requires the current machine's 2-letter geographic region to be sent to the backend service to function properly (ex. "US").
         |   Name                                           Id                                 Version        Available       Source
-        |   Git                                            Git.Git                            2.56.1         2.56.1.2        winget
         |   ImageMagick 7.1.2-25 Q16-HDRI (64-bit) (2026-… ImageMagick.ImageMagick            7.1.2.25       7.1.2.37        winget
         |   Miniconda3 py314_26.9.4-1 (Python 3.14.10 64-… Anaconda.Miniconda3                py314_26.9.4-1 py314_26.10.0-0 winget
         |   OpenSSL 3.6.5 (64-bit)                         ShiningLight.OpenSSL.Dev           3.6.5          4.1.1           winget
-        |   PostgreSQL 17                                  PostgreSQL.PostgreSQL.17           17.12-2        17.12-3         winget
         |   Unity Hub 3.22.6                               Unity.UnityHub                     3.22.6.65535   4.0.3.65535     winget
         |   Microsoft ODBC Driver 17 for SQL Server        Microsoft.msodbcsql.17             17.10.6.1      17.11.1.1       winget
         |   Strawberry Perl (64-bit)                       StrawberryPerl.StrawberryPerl      5.42.1         5.42.3.1        winget
         |   MongoDB Shell                                  MongoDB.Shell                      2.14.3         2.14.4          winget
-FAIL  health score line present and within 0-100  
-FAIL  health data coverage line present  
+        |   PowerShell 7-x64                               Microsoft.PowerShell               7.6.10.0       7.7.1.0         winget
+        |   Microsoft Azure CLI (64-bit)                   Microsoft.AzureCLI                 2.94.0         2.94.1          winget
+PASS  health score line present and within 0-100
+PASS  health data coverage line present
 
 --- 9. Update safety
 PASS  no self-replacing updater left in code
 
-RESULT: 37 passed, 2 failed
+RESULT: 40 passed, 0 failed
