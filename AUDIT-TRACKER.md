@@ -17,8 +17,8 @@ Durumlar: **DOĞRULANDI** (otomatik test ya da CI çıktısıyla kanıtlı) · *
 | C-09 | Kapanışta yardımcı süreçlerin temizlenmesi | KISMEN | İptalde süreç sonlandırılıyor (test edildi); pencere kapatma yolu elle denenmedi |
 | C-10 | Askıda kalan sağlayıcı test ikizi | DOĞRULANDI | Çalışan süreçte sonsuz bekleyen bölüm + `Wmi.TestProvider`. Gerçek bozuk sağlayıcı yok |
 | C-11 | Bellek: ayrı ölçümler | DOĞRULANDI | 10 sayaç; `STRESS.txt`, `pro/soak/` |
-| C-12 | 30 dk / 2 sa / 8 sa dayanıklılık | KISMEN | 30 dk her gönderimde çalışıyor; 2 sa ve 8 sa iş akışında seçenek olarak var ama **çalıştırılmadı** (GitHub işleri en fazla 6 saat sürer; 8 saat ayrı makine ister) |
-| C-13 | 115 MB artışın nedeni | KISMEN | Yönetilen yığın, tutamaç, GDI, USER sabit; artış özel bellekte ve koşudan koşuya değişiyor (14–115 MB). Yerel yığın ayrıca ölçülmedi; kesin neden bulunmadı |
+| C-12 | 30 dk / 2 sa / 8 sa dayanıklılık | KISMEN | 30 dk çalıştırıldı, geçti (`pro/soak/SOAK.txt`, 62 ölçüm). 2 sa ve 8 sa iş akışında seçenek olarak var ama **çalıştırılmadı** (GitHub işleri en fazla 6 saat sürer; 8 saat ayrı makine ister) |
+| C-13 | 115 MB artışın nedeni | KISMEN | 30 dakikalık testte özel bellek ilk ~8 dakikada 58 → 95 MB'ye çıkıp orada sabitleniyor (sonraki artış negatif). Yani gözlenen artış sürekli sızıntı değil, ısınma (sayfa önbelleği, WPF/işleme kaynakları) davranışı gösteriyor. Yönetilen yığın, tutamaç, GDI, USER sabit. Yerel yığın ayrı ölçülmedi; 2–8 saatlik koşu olmadan "sızıntı yok" denemez |
 | C-14 | Yeniden başlatma: beş ayrı durum | DOĞRULANDI | Birim testleri; kayıt defteri yalnızca okunur |
 
 ## B. PRO 2.0.0-alpha.3 kaynak kodu denetimi (ChatGPT) → alpha.4

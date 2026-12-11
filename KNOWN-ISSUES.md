@@ -10,7 +10,7 @@
 8. **Kurulum süresi sınırı 60 dk.** Aşılırsa sonuç "Bilinmiyor" olur; kurulum öldürülmez, arka planda sürebilir.
 9. **Standart kullanıcıda** her kurulum kendi yönetici iznini ister (yardımcı motor bilerek kullanılmaz).
 10. **Yardımcı motor imza doğrulamıyor** (sertifika yok); yalnızca aynı dosya yolundan başlatılan arayüze hizmet eder.
-11. **Özel bellek** yoğun kullanımda koşudan koşuya 14–115 MB artabiliyor; yönetilen yığın, tutamaç ve GDI/USER sabit. Neden henüz bulunmadı.
+11. **Özel bellek** ilk dakikalarda yaklaşık 60 → 95 MB'ye çıkıp sabitleniyor (30 dakikalık testte sonrasında artış yok). 2 ve 8 saatlik testler yapılmadı.
 12. **Analiz ayrı süreçte** çalıştığı için her analiz yaklaşık 3 sn sürer ve kısa süreli ikinci bir süreç görünür.
 13. **Sıcaklık ve fan yok** (araştırma: RESEARCH-SENSORS.md).
 14. **Fiziksel fare, Tab sırası, ekran okuyucu, yüksek DPI, ARM64** denenmedi.
