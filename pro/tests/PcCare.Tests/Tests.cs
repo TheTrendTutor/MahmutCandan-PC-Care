@@ -129,6 +129,12 @@ public class LocTests
         }
     }
 
+    [Fact] public void TurkishUpperCaseUsesTurkishRules()
+    {
+        Loc.Lang = "tr"; Assert.Equal("KARARLILIK", Loc.Upper("Kararlılık")); Assert.Equal("İŞLEMCİ", Loc.Upper("İşlemci"));
+        Loc.Lang = "en"; Assert.Equal("SECURITY", Loc.Upper("Security"));
+    }
+
     [Fact] public void UnknownIsNeverRenderedAsYesOrNo()
     {
         Loc.Lang = "en";

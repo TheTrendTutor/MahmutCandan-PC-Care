@@ -1,5 +1,13 @@
 # Değişiklik günlüğü
 
+## PRO 2.0.0-alpha.1 — 2026-12-11 (dev/v2.0 dalında)
+Yeni C#/.NET 10/WPF uygulamasının ilk çalışan sürümü. Yalnızca salt okunur; sistemde hiçbir şeyi değiştirmez.
+
+- Ana ekran: genel sağlık puanı, güvenlik/performans/donanım/kararlılık alt puanları, veri kapsamı, bulgular, bilgisayar kimlik kartı, canlı işlemci/bellek/ağ.
+- Bilgisayarım: 11 bölümlük donanım ve sistem envanteri; HTML, JSON, CSV, TXT dışa aktarma; özel bilgileri gizleme.
+- Canlı izleme, Windows araçları (22 araç), Hakkında.
+- Türkçe ve İngilizce.
+
 ## 1.6 — 2026-12-11 (dev/v1.6 dalında, main'e alınmadı)
 Güvenlik ve doğruluk sürümü. Yeni özellik yok; mevcut 24 düğmenin hepsi duruyor.
 

@@ -97,6 +97,8 @@ public static class Loc
 
     public static string T(string key) => Map.TryGetValue(key, out var v) ? (Lang == "tr" ? v.tr : v.en) : key;
     public static string T(string key, params object[] args) => string.Format(T(key), args);
+    /// <summary>Culture-correct upper case (Turkish i/ı need the Turkish rules).</summary>
+    public static string Upper(string s) => s.ToUpper(CultureInfo.GetCultureInfo(Lang == "tr" ? "tr-TR" : "en-US"));
     public static bool Has(string key) => Map.ContainsKey(key);
     public static IEnumerable<string> Keys => Map.Keys;
     public static string YesNo(bool? b) => b is null ? T("unknown") : (b.Value ? T("yes") : T("no"));

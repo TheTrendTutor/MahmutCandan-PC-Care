@@ -32,7 +32,7 @@ internal sealed class LiveCards
     static Border Make(string title, TextBlock big, TextBlock sub, Sparkline line)
     {
         var sp = new StackPanel();
-        sp.Children.Add(Ui.Text(title.ToUpperInvariant(), 11, "Muted"));
+        sp.Children.Add(Ui.Text(Loc.Upper(title), 11, "Muted"));
         big.Margin = new Thickness(0, 8, 0, 2);
         sp.Children.Add(big); sp.Children.Add(sub);
         line.Margin = new Thickness(0, 10, 0, 0);
@@ -88,10 +88,11 @@ internal sealed class DashboardPage : UserControl
         healthText.Children.Add(Ui.Text(Loc.T("home.health"), 17, "Text", true));
         _status.Margin = new Thickness(0, 6, 0, 4); healthText.Children.Add(_status);
         healthText.Children.Add(_meta);
-        var btns = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
+        var btns = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
         _analyse.Click += async (_, _) => await _state.AnalyseAsync();
         btns.Children.Add(_analyse);
-        var pc = Ui.Btn(Loc.T("nav.pc")); pc.Margin = new Thickness(9, 0, 0, 0); pc.Click += (_, _) => navigate(1);
+        _analyse.Margin = new Thickness(0, 0, 9, 6);
+        var pc = Ui.Btn(Loc.T("nav.pc")); pc.Margin = new Thickness(0, 0, 0, 6); pc.Click += (_, _) => navigate(1);
         btns.Children.Add(pc);
         healthText.Children.Add(btns);
         var ro = Ui.Text(Loc.T("home.readonly"), 11, "Muted"); ro.Margin = new Thickness(0, 10, 0, 0); healthText.Children.Add(ro);
@@ -134,7 +135,7 @@ internal sealed class DashboardPage : UserControl
     static Border ScoreCard(string title, int? value)
     {
         var sp = new StackPanel();
-        sp.Children.Add(Ui.Text(title.ToUpperInvariant(), 11, "Muted"));
+        sp.Children.Add(Ui.Text(Loc.Upper(title), 11, "Muted"));
         var big = Ui.Text(value?.ToString() ?? Loc.T("unknown"), value is null ? 18 : 28, Ui.ScoreBrush(value), true);
         big.Margin = new Thickness(0, 8, 0, 0);
         sp.Children.Add(big);
