@@ -53,3 +53,15 @@ Yeni modül yok; mevcut modüller doğruluk ve dürüstlük açısından düzelt
 | 23 | Güvenlik | "Antivirüs koruması" satırı: etkin mi, kim söylüyor |
 | 40 | Ana ekran | Kart başına veri kapsamı, kritik bulgu sınırı, analiz hatası gösterimi |
 | 44 | Arayüz | Büyük logo, temalı kaydırma çubukları, canlı sistem teması |
+
+## alpha.5 güncellemesi
+| § | Modül | Durum |
+|---|---|---|
+| 4 | Güncelleme merkezi | **Program güncelleme çalışıyor** (WinGet; tekli, toplu, kuyruk, doğrulama, yeniden deneme, iptal, hariç tutma). Windows Update ve sürücü kurulumu yok |
+| 5 | Program yöneticisi | Güncelleme var; kurma ve kaldırma yok |
+| 10 | Geri alma merkezi | Kısmi: işlem geçmişi ve çökme sonrası kurtarma. Geri alınabilir işlem türü henüz yok |
+| — | Yönetici yardımcı motoru | Var (iki tipli işlem) |
+| — | İzole analiz | Var |
+| 7 | Sıcaklık / fan | Yok; araştırma tamam (RESEARCH-SENSORS.md) |
+
+47 bölümün geri kalanı alpha.4'teki durumundadır.

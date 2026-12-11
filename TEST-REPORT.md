@@ -1,55 +1,69 @@
-# Test raporu — PRO 2.0.0-alpha.4 (2026-12-11)
+# Test raporu — PRO 2.0.0-alpha.5 (2026-12-11)
 
-Tüm testler GitHub Actions'ın Windows makinelerinde çalıştı. Ham çıktılar `dev/v2.0` dalında, bu dosyanın sonundaki tabloda. Bu belge son kod değişikliğinin koşusunu (commit `4017947`) özetler; ondan sonraki gönderimler yalnızca belge, dayanıklılık testinin bellek ölçütü ve teslimat betiği değişikliğidir, güncel sayılar her zaman ham dosyalardadır.
+Testler GitHub Actions'ın tek kullanımlık Windows makinelerinde çalıştı. Aşağıdaki sayılar commit `bdbff2a` koşusundandır (ilk tamamı yeşil koşu). Ondan sonraki gönderim düğme hatası düzeltmesi, düğme genişlikleri, metinler ve belgelerdir; güncel sayılar her zaman ham dosyalardadır.
 
 ## Çalıştırılan testler
 
 | Test | Ortam | Sonuç |
 |---|---|---|
-| Derleme (`dotnet build`, Release) | Windows Server 2025, .NET SDK 11.0.100 | 0 hata, 0 uyarı |
-| Birim testleri | Server 2025 | 97 / 97 geçti |
-| Birim testleri | Server 2022 | geçti (çıkış kodu 0) |
-| Sayfa testi: 12 sayfa gerçek veriyle, 3 koşu (TR koyu tam, EN koyu, TR açık) | Server 2025 | 3/3 koşu, 36/36 görüntü, hata dosyası yok |
-| Sayfa testi | Server 2022 | 12/12 |
-| Düğme testi (her düğmeye basış) | Server 2025 ve 2022 | 48 basış, 0 hata |
-| Dayanıklılık: 100 tema + 100 dil değişimi + 700 sayfa geçişi | Server 2025 | 422 sayfa oluşturuldu, 12 canlı kaldı; dinleyici 2 → 2; istisna yok |
-| Taşınabilir EXE (.NET kurulu olmadan çalışan tek dosya) | Server 2025 | çıkış 0, 12 görüntü |
-| Kurulum paketi: sessiz kur → kurulu programı çalıştır → kaldır | Server 2025 | 0 / 0 / 0, dosya kaldırıldı |
-| Teslimat betiği (BIRLESTIR.bat): birleştirme, bozuk parça, eksik parça | Server 2025 | paketle birlikte her koşuda; `pro/dist/DELIVERY-SCRIPT-TEST.txt` |
-| v1.6 BAT testleri | Server 2025, PowerShell 5.1 | 40 / 40 |
-| CI kapısı gerçekten durduruyor mu | — | Evet: derlenmeyen bir gönderimde iş kırmızı oldu, paket yayımlanmadı |
+| Derleme | Server 2025, .NET SDK 11.0.100 | 0 hata, 0 uyarı |
+| Birim testleri | Server 2025 | 166 / 166 (alpha.4'te 97; hiçbiri silinmedi) |
+| Sayfa testi: 13 sayfa, 3 koşu | Server 2025 | 39 / 39 görüntü |
+| Düğme testi | Server 2025 | 79 basış, 0 hata; 43 düğme devre dışıydı (hata, düzeltildi) |
+| Dayanıklılık (100 tema, 100 dil, 700 geçiş) | Server 2025 | 424 sayfa oluştu, 13 canlı; dinleyici 2 → 2; tutamaç 597 → 641; GDI 23 → 23; USER 29 → 31; özel bellek +38 MB |
+| **Gerçek güncelleme, doğrudan** | Server 2025 | jq 1.8.1 → 1.8.2, doğrulandı, kayıtta, ikinci kez çalışmadı; 13 denetim |
+| **Gerçek güncelleme, yardımcı motor üzerinden** | Server 2025 | ripgrep 15.2.0 → 16.0.0, doğrulandı; 9 denetim |
+| Yardımcı motora saldırı testi | Server 2025 | 24 denetim: 16 düşmanca istek reddedildi, yanlış süreç, yanlış belirteç, aşırı büyük mesaj, yabancı program |
+| İzolasyon testi (takılan bölüm) | Server 2025 | 12 denetim: 8,1 sn'de durduruldu, süreç kalmadı, arayüz akıcı, 2 takılmada atlama |
+| Taşınabilir EXE, kurulum (kur/çalıştır/kaldır), teslimat betiği | Server 2025 | geçti |
+| v1.6 BAT testleri | Server 2025 | 40 / 40 |
 
-Güncelleme taraması CI makinesinde: WinGet başarılı (27 program), Windows Update başarılı (4), toplam 31 satır, 9,8 sn. Server 2022'de WinGet yok; ekranda "Desteklenmiyor", genel durum "Kısmen başarılı".
+### Gerçek güncelleme testinin ayrıntısı
+Makineye önce iki küçük paketin bir önceki sürümü kuruldu. Sonra program kendi taramasıyla bunları buldu, planladı, onaysız çalıştırmayı denedi (reddedildi), onayla çalıştırdı, sürümü yeniden okudu ve kaydı diske yazdı. Ardından WinGet'e bağımsız olarak soruldu: yeni sürüm kurulu. Var olmayan paket gerçek WinGet hatasıyla (0x8A150014) "Başarısız / paket bulunamadı" oldu.
 
-## Bellek ölçümü hakkında not
-İlk koşuda yönetilen bellek `GC.GetTotalMemory` ile ölçüldü ve bir ara değer eksi çıktı; bu ölçüt güvenilmez bulundu ve çöp toplayıcının kendi yığın boyutu + sürecin özel belleği ile değiştirildi. O koşudaki güvenilir kanıtlar: canlı sayfa sayısı (12), dinleyici sayısı (2) ve çalışma kümesi (144 → 172 MB).
+**Sınır:** CI hesabı zaten yükseltilmiştir (UAC kapalı). Yardımcı süreç gerçekten ayrı süreç olarak başladı, kanal ve tüm denetimler gerçek; ama Windows onay penceresi hiç görünmedi. Gerçek "Evet/Hayır" yolu gerçek bir bilgisayarda denenmelidir.
 
-## Çalıştırılmayan testler (denetimin Parti 7 listesi)
+## İstenen test listesinin durumu (bölüm 9)
 
-| İstenen | Durum | Neden |
+| İstenen senaryo | Durum | Nasıl |
 |---|---|---|
-| Windows 10 / Windows 11 istemci sürümü | TEST BEKLİYOR | CI yalnızca Server sürümleri sunuyor. Server 2022 Windows 10 çekirdeğidir ama aynı şey değildir |
-| Yönetici olmayan kullanıcı | TEST BEKLİYOR | CI hesabı yöneticidir |
-| .NET kurulu olmayan temiz makine | TEST BEKLİYOR | CI makinesinde .NET var; taşınabilir EXE kendi çalışma zamanını taşır ama temiz makinede denenmedi |
-| Türkçe Windows | TEST BEKLİYOR | CI en-US |
-| Gerçek dizüstü pili, harici ekran kartı, Wi-Fi, All-in-One | TEST BEKLİYOR | Gerçek donanım gerekir; simülasyonla "geçti" denmedi |
-| Gerçek fare ve Tab tuşuyla gezinme, ekran okuyucu | TEST BEKLİYOR | Düğme testi süreç içi Invoke'tur |
-| Hata senaryoları: WMI askıda, Windows Update hizmeti kapalı, internet yok, disk dolu, WinGet sözleşme reddi, uyku/uyanma, bağdaştırıcı değişimi | EKSİK | Birim testleri karar mantığını kapsar; gerçek arıza enjekte edilmedi |
-| Uzun süreli (saatlerce) bellek izlemesi | EKSİK | Dayanıklılık testi yaklaşık yarım dakikadır |
-| Yüksek DPI, çoklu ekran, ARM64 | EKSİK | — |
-| Kod imzası doğrulaması | ENGELLİ | Sertifika yok |
+| Yönetici yetkisi reddedildi | BİRİM TESTİ | Sahte yardımcı fabrikası; gerçek UAC reddi denenmedi |
+| Yetkisiz istemci yardımcıya bağlandı | GERÇEK | Yanlış süreç kimliği, yanlış belirteç, yabancı program |
+| Geçersiz işlem türü | GERÇEK + birim | |
+| Komut enjeksiyonu | GERÇEK + birim | |
+| Geçersiz paket kimliği | GERÇEK + birim | |
+| Güvensiz dosya yolu | GERÇEK (kimlik olarak yol reddedildi) | Dosya yolu alan işlem henüz yok |
+| Aynı işlem iki kez | GERÇEK + birim | |
+| WinGet bulunamadı | GERÇEK (Server 2022) + birim | |
+| WinGet çalışmadı / zaman aşımı | BİRİM TESTİ | |
+| Paket kaynağına erişilemedi | BİRİM TESTİ | Çıkış kodu eşlemesi |
+| İnternet kesildi | BİRİM TESTİ | Çıkış kodu eşlemesi; gerçek kesinti denenmedi |
+| Paket sözleşmesi reddedildi | BİRİM TESTİ | Bayrak yalnızca kabulde geçiyor; gerçek ret üretilemedi |
+| Paket bulunamadı | GERÇEK | |
+| Mimari uyumsuz | BİRİM TESTİ | Çıkış kodu eşlemesi |
+| Kullanıcı kurulumu iptal etti | BİRİM TESTİ | |
+| Kurulum hata kodu döndürdü | GERÇEK (bulunamadı) + birim (11 kod) | |
+| Başarılı kod ama sürüm değişmedi | BİRİM TESTİ | |
+| Yeniden başlatma gerekti | BİRİM TESTİ | |
+| Program kullanımda | BİRİM TESTİ | |
+| Disk alanı yetersiz | BİRİM TESTİ | |
+| İşlem sırasında PC Care kapandı | BİRİM TESTİ | Kayıt kurtarma; gerçek süreç öldürme denenmedi |
+| İşlem kaydı yazılamadı | BİRİM TESTİ | |
+| Kuyrukta bir paket başarısız, diğerleri doğru | BİRİM TESTİ | |
+| Geçmiş yeniden açılışta korundu | GERÇEK + birim | |
+
+## Erişilemeyen ortamlar
+| Ortam | Durum |
+|---|---|
+| Windows 11 / Windows 10 istemci | Yok. GitHub yalnızca Server sürümleri sunuyor; istemci sanal makinesi için lisanslı bir kalıp ya da gerçek bilgisayar gerekir |
+| Normal (yönetici olmayan) kullanıcı | Yok; CI hesabı yükseltilmiş yönetici |
+| Gerçek UAC penceresi | Yok |
+| Türkçe Windows | Yok (en-US). Sürüm okuma ve ilerleme dil bağımsız yazıldı ve Türkçe örnekle birim testinde |
+| .NET bulunmayan temiz Windows | Yok |
+| WinGet bulunmayan Windows | **Var**: Server 2022 |
+| Gerçek fare ve Tab, yüksek DPI | Yok |
+| 1366×768 | Var (tüm arayüz testleri bu boyutta) |
+| Uzun süreli bellek | 30 dk çalışıyor (`pro/soak/`); 2 ve 8 saat çalıştırılmadı |
 
 ## Ham çıktılar
-| Dosya | İçerik |
-|---|---|
-| `pro/CI-STATUS.txt` | İşin sonucu, commit, koşu numarası |
-| `pro/BUILD-LOG.txt` | Derleme özeti |
-| `pro/TEST-RESULTS.txt` | Birim testleri (tek tek) |
-| `pro/shots/` | 36 ekran görüntüsü + koşu günlükleri + `SUMMARY.txt` |
-| `pro/uitest/UITEST.txt` | Düğme testi, satır satır |
-| `pro/uitest/STRESS.txt` | Dayanıklılık testi |
-| `pro/dist/RELEASE-BUILD.txt` | Paket kontrolleri, imza durumu, SHA-256 |
-| `pro/dist/DELIVERY-SCRIPT-TEST.txt` | Teslimat betiği testi |
-| `pro/ci-2022/` | Windows Server 2022 sonuçları |
-| `TEST-RESULTS.txt` | Teslimat betiği (BIRLESTIR.bat): birleştirme, bozuk parça, eksik parça | Server 2025 | paketle birlikte her koşuda; `pro/dist/DELIVERY-SCRIPT-TEST.txt` |
-| v1.6 BAT testleri |
+`pro/CI-STATUS.txt`, `pro/BUILD-LOG.txt`, `pro/TEST-RESULTS.txt`, `pro/shots/`, `pro/uitest/` (UITEST, STRESS, ISOTEST, BROKERTEST, OPTEST-prepare, OPTEST-direct, OPTEST-broker, geçmiş dosyaları), `pro/soak/`, `pro/dist/`, `pro/ci-2022/`, `TEST-RESULTS.txt`.

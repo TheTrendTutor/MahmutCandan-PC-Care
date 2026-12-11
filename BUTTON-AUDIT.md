@@ -1,27 +1,28 @@
-# Düğme ve menü denetimi — PRO 2.0.0-alpha.4
+# Düğme ve menü denetimi — PRO 2.0.0-alpha.5
 
-**Yöntem.** Program `--uitest` kipinde gerçek penceresini açar, 12 sayfayı sırayla gezer ve her düğmeye, ekran okuyucuların ve arayüz test araçlarının kullandığı UI Automation "Invoke" yoluyla basar. Her basıştan sonra gözlenebilir bir sonuç arar: dosya yazıldı mı (boyut > 0), araç başlatma isteği geldi mi, pano dolduruldu mu, sayfa yeniden yüklendi mi, sayfa değişti mi, ekran metni değişti mi. Sonuç yoksa ya da istisna olursa test kırmızıdır.
+**Yöntem.** Program `--uitest` kipinde gerçek penceresini açar, 13 sayfayı gezer ve her düğmeye UI Automation "Invoke" yoluyla basar; her basıştan sonra gözlenebilir bir sonuç arar. Sonuç yoksa ya da istisna olursa test kırmızıdır.
 
-**Bu test ne değildir.** Fiziksel fare değildir: imleç konumu, üzerine gelme, sürükleme, Tab ile gezinme denenmez. Dosya kaydetme penceresi, onay penceresi, pano ve araç başlatma test sırasında yerine konan sahte uçlarla karşılanır; yani 22 Windows aracının gerçekten açıldığı değil, doğru aracın istendiği doğrulanır.
+**Sahte uçlar.** Dosya kaydetme penceresi, onay penceresi, pano, araç başlatma **ve paket kurucusu** test sırasında yerine konan uçlarla karşılanır. Güncelle düğmeleri gerçek işlem motorunu (plan, onay, kayıt, doğrulama) çalıştırır ama kurulum benzetimdir. Gerçek kurulum ayrı testte (`OPTEST-*.txt`) yapılır.
 
-**Sonuç (CI, iki işletim sistemi):** Windows Server 2025 ve Windows Server 2022'de 48 basış, 0 hata. Ham çıktı: `pro/uitest/UITEST.txt`, `pro/ci-2022/UITEST.txt`.
+**Bu test ne değildir.** Fiziksel fare, üzerine gelme, Tab ile gezinme denenmez.
+
+**Sonuç:** Windows Server 2025'te 79 basış, 0 hata (commit `bdbff2a`). Bu koşu bir hata yakaladı: ilk güncellemeden sonra satır düğmeleri devre dışı kalıyordu (43 düğme "SKIP"); düzeltildi, güncel sayılar `pro/uitest/UITEST.txt` dosyasında.
 
 | Sayfa | Öğe | Beklenen | Otomatik basış | Gerçek fare/klavye |
 |---|---|---|---|---|
-| Ana ekran | Akıllı analiz | Analiz yeniden çalışır | DOĞRULANDI | Test bekliyor |
-| Ana ekran | Bilgisayarım | Sayfaya gider | DOĞRULANDI | Test bekliyor |
-| Bilgisayarım | Hassas bilgileri gizle (kutu) | Açılıp kapanır, sayfa bozulmaz | DOĞRULANDI | Test bekliyor |
-| Bilgisayarım | Dışa aktar HTML / JSON / CSV / TXT | Dosya yazılır | DOĞRULANDI (4 dosya, 2–11 KB) | Kaydetme penceresi: test bekliyor |
-| Tüm güncellemeler | Tara | Onay sorar, tarar | DOĞRULANDI (onay 1 kez; 31 satır) | Test bekliyor |
-| Tüm güncellemeler, Sürücüler, Programlar | CSV kaydet | Dosya yazılır | DOĞRULANDI | Test bekliyor |
-| Sürücüler, Programlar | Yenile | Liste yeniden okunur | DOĞRULANDI (58 / 59 satır) | Test bekliyor |
-| Pil, Depolama, Ağ, Güvenlik | Yenile | Bölümler yeniden okunur | DOĞRULANDI | Test bekliyor |
-| Pil, Depolama, Ağ, Güvenlik | Kopyala | Pano dolar | DOĞRULANDI (sahte pano) | Gerçek pano: test bekliyor |
-| Windows araçları | Aç × 22 | Doğru araç istenir | DOĞRULANDI (22/22 istek) | Araçların gerçekten açılması: test bekliyor |
-| Üst çubuk | TR/EN | Dil değişir | DOĞRULANDI | Test bekliyor |
-| Üst çubuk | Tema | Koyu → Açık → Sistem → Koyu | DOĞRULANDI | Test bekliyor |
-| Üst çubuk | Arama | Menü süzülür, temizlenince geri gelir | DOĞRULANDI (12 → 2 → 0 → 12) | Enter/Esc: test bekliyor |
-| Sol menü | 12 sayfa | Her sayfa açılır ve verisi yüklenir | DOĞRULANDI (3 koşu, 36 görüntü) | Test bekliyor |
-| Tüm sayfalar | Klavye erişimi | Her düğme odaklanabilir ve adlandırılmış | DOĞRULANDI (42 düğme, durağan kontrol) | Tab sırası: denenmedi |
+| Ana ekran | Akıllı analiz, Bilgisayarım | Analiz / sayfa geçişi | DOĞRULANDI | Test bekliyor |
+| Bilgisayarım | Gizle kutusu, 4 dışa aktarma | Dosya yazılır | DOĞRULANDI | Test bekliyor |
+| Güncellemeler | Tara | Onay sorar, tarar | DOĞRULANDI (27 satır) | Test bekliyor |
+| Güncellemeler | Uygunların tümünü seç / Seçimi kaldır | Seçim değişir | DOĞRULANDI | Test bekliyor |
+| Güncellemeler | Seçilenleri güncelle | Plan → onay → motor çalışır | DOĞRULANDI (22 paket, benzetim kurucu) | Gerçek kurulum: `OPTEST` |
+| Güncellemeler | Satırda Güncelle | Tek paket planı ve yürütme | DOĞRULANDI (benzetim) | Test bekliyor |
+| Güncellemeler | Satırda Hariç tut / Dahil et | Liste değişir, seçim kalkar | Bu koşuda devre dışı kaldı (hata); düzeltme sonrası `UITEST.txt` | Test bekliyor |
+| Güncellemeler | Başarısızları yeniden dene, Güvenli iptal | Durum mesajı / iptal isteği | DOĞRULANDI (boş durum). Çalışan kurulumu iptal: birim testi | Test bekliyor |
+| Güncellemeler | İşlem geçmişi | Sayfaya gider | DOĞRULANDI | Test bekliyor |
+| Güncellemeler, Sürücüler, Programlar, Geçmiş | CSV kaydet | Dosya yazılır; boşsa nedenini söyler | DOĞRULANDI | Test bekliyor |
+| Sürücüler, Programlar, Geçmiş, Pil, Depolama, Ağ, Güvenlik | Yenile / Kopyala | Yeniden okur / pano | DOĞRULANDI | Test bekliyor |
+| Windows araçları | Aç × 22 | Doğru araç istenir | DOĞRULANDI | Araçların açılması: test bekliyor |
+| Üst çubuk | TR/EN, Tema, Arama | Değişir / süzer | DOĞRULANDI | Test bekliyor |
+| Tüm sayfalar | Klavye erişimi | Odaklanabilir, adlandırılmış | DOĞRULANDI (durağan) | Tab sırası: denenmedi |
 
-Canlı izleme ve Hakkında sayfalarında düğme yoktur. Yapmadığı işi yapıyormuş gibi görünen düğme yoktur: kurma, güncelleme, kaldırma, onarma düğmeleri bu sürümde hiç gösterilmez.
+Henüz olmayan ve bu yüzden **gösterilmeyen** düğmeler: Sürümü sabitle, Ayrıntılar, Windows Update kurulumu, sürücü güncelleme. Windows Update satırlarında "yalnızca listelenir" yazar.

@@ -25,3 +25,12 @@ Güvenlik açığı bildirimi: GitHub deposunda "Issues".
 - Çekirdek sürücüsü yüklenmez (WinRing0, PawnIO dahil).
 - Paketler imzasızdır ve öyle etiketlenir; depoda sertifika ya da anahtar yoktur.
 - Test kipleri kullanıcının ayar dosyasını okumaz ve değiştirmez.
+
+## PRO alpha.5
+- Program artık sistemde değişiklik yapabilir: **yalnızca** kullanıcının seçip onayladığı programları WinGet ile günceller. Başka hiçbir değişiklik türü yoktur.
+- Yönetici yetkisi yalnızca onaylanan işlem grubu süresince, ayrı bir yardımcı süreçte kullanılır; arka planda yükseltilmiş hizmet kalmaz.
+- Yardımcı yalnızca iki tipli isteği tanır (`ping`, `winget.upgrade`); parametreler kalıpla doğrulanır; serbest komut, betik ya da dosya yolu kabul edilmez. Ayrıntı ve test kanıtları: THREAT-MODEL.md.
+- Kaynak ve paket sözleşmeleri kullanıcıya sorulmadan kabul edilmez.
+- İşlem kaydı kullanıcının kendi klasöründedir; parola, anahtar, kullanıcı adı ya da dosya yolu içermez.
+- Kayıt defteri girdileri (ör. bekleyen dosya işlemleri) yalnızca okunur; hiçbiri silinmez.
+- Güvenlik yazılımlarına dokunulmaz; çekirdek sürücüsü yüklenmez.

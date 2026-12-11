@@ -38,3 +38,10 @@ CI (GitHub Actions, Windows) her gönderimde derler, testleri çalıştırır ve
 - `Dialogs.cs`: pencere dışına çıkan her şey (dosya kaydetme, onay, pano, araç başlatma) tek yerde; testler bunları değiştirir.
 - `SelfTest.cs`: `--uitest` ve `--stress` kipleri.
 - Sayfalar `IDisposable`; `MainWindow.Rebuild` eskilerini bırakır.
+
+## alpha.5 ile eklenenler
+Ayrıntı: BROKER-ARCHITECTURE.md ve THREAT-MODEL.md.
+- `Operations.cs`, `OperationEngine.cs`, `Winget.cs`, `Broker.cs`: işlem motoru, kayıt, WinGet katmanı, yardımcı motor.
+- `Isolation.cs`: analiz çalışan süreci, takılan bölüm kesicisi.
+- Uygulama kipleri (aynı EXE): normal, `--broker` (yükseltilmiş yardımcı), `--worker analysis` (izole analiz), test kipleri (`--screenshot`, `--uitest`, `--stress`, `--soak`, `--optest`, `--brokertest`, `--isotest`).
+- `UpdatePage.cs`: güncelleme merkezi. `Services.cs`: motorun parçaları ve test ikizleri için tek bağlantı noktası.

@@ -23,7 +23,7 @@ internal sealed class UpdatePage : UserControl, ILoadable, IReportsStatus, IDisp
     readonly Action<Operation> _onOp;
     static readonly double[] Weights = { 0.32, 2.6, 1.0, 1.0, 1.1, 1.9, 0.95, 0.95 };
     TableResult? _data; List<UpdateCandidate> _candidates = new();
-    Task? _loading, _running; CancellationTokenSource? _cts; bool _busyScan;
+    Task? _loading, _running; CancellationTokenSource? _cts; bool _busyScan, _isRunning;
 
     public string StatusLine { get; private set; } = "";
     public bool Failed { get; private set; }
@@ -42,18 +42,18 @@ internal sealed class UpdatePage : UserControl, ILoadable, IReportsStatus, IDisp
         _run = Ui.Btn(Loc.T("uc.updateSelected"), true); _run.Click += (_, _) => Start(_candidates.Where(c => _selected.Contains(Key(c))).ToList(), Loc.T("uc.nothingSelected"));
         var clear = Ui.Btn(Loc.T("uc.clear")); clear.Click += (_, _) => { _selected.Clear(); Render(); Say(Loc.T("uc.selected") + ": 0", "Muted"); };
         _retry = Ui.Btn(Loc.T("uc.retryFailed")); _retry.Click += (_, _) => Start(_candidates.Where(c => _ops.TryGetValue(Key(c), out var o) && o.State is OpState.Failed or OpState.Unknown or OpState.Cancelled).ToList(), Loc.T("uc.nothingToRetry"));
-        _cancel = Ui.Btn(Loc.T("uc.cancel")); _cancel.Click += (_, _) => { if (_running is { IsCompleted: false }) { _cts?.Cancel(); Say(Loc.T("uc.cancelRequested"), "Warn"); } else Say(Loc.T("uc.nothingRunning") + " " + DateTime.Now.ToString("HH:mm:ss"), "Muted"); };
+        _cancel = Ui.Btn(Loc.T("uc.cancel")); _cancel.Click += (_, _) => { if (_isRunning) { _cts?.Cancel(); Say(Loc.T("uc.cancelRequested"), "Warn"); } else Say(Loc.T("uc.nothingRunning") + " " + DateTime.Now.ToString("HH:mm:ss"), "Muted"); };
         var hist = Ui.Btn(Loc.T("uc.history")); hist.Click += (_, _) => _navigate("history");
         var csv = Ui.Btn(Loc.T("ui.exportCsv")); csv.Click += (_, _) => SaveCsv();
 
         var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         foreach (var b in new UIElement[] { _scan, all, _run, clear, _retry, _cancel, hist, _filterBox, csv })
-        { if (b is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 8, 8); bar.Children.Add(b); }
+        { if (b is FrameworkElement fe) fe.Margin = new Thickness(0, 0, 8, 8); if (b is Button bb) bb.Padding = new Thickness(13, 8, 13, 8); bar.Children.Add(b); }
 
         static Border Stat(string title, TextBlock value)
         {
             var sp = new StackPanel(); sp.Children.Add(Ui.Text(Loc.Upper(title), 11, "Muted")); value.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(value);
-            var card = Ui.Card(sp); card.Padding = new Thickness(16, 12, 16, 12); return card;
+            var card = Ui.Card(sp); card.Padding = new Thickness(16, 10, 16, 10); return card;
         }
         var stats = Ui.Columns(12, Stat(Loc.T("uc.total"), _total), Stat(Loc.T("uc.selected"), _selCount), Stat(Loc.T("uc.lastScan"), _last), Stat(Loc.T("uc.scanState"), _scanState));
         stats.Margin = new Thickness(0, 0, 0, 12);
@@ -62,8 +62,9 @@ internal sealed class UpdatePage : UserControl, ILoadable, IReportsStatus, IDisp
         top.Children.Add(Ui.Header(Loc.T("nav.updates"), Loc.T("sub.updates")));
         top.Children.Add(stats);
         top.Children.Add(bar);
-        _msg.Margin = new Thickness(0, 0, 0, 6); top.Children.Add(_msg);
-        _stamp.Margin = new Thickness(0, 0, 0, 6); top.Children.Add(_stamp);
+        var line = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+        _stamp.Margin = new Thickness(0, 0, 14, 0); line.Children.Add(_stamp); line.Children.Add(_msg);
+        top.Children.Add(line);
         _notes.Margin = new Thickness(0, 0, 0, 8); top.Children.Add(_notes);
         top.Children.Add(Row(null, new[] { "", Loc.T("c.update"), Loc.T("c.current"), Loc.T("c.candidate"), Loc.T("c.source"), Loc.T("uc.status"), "", "" }, header: true, alt: false));
 
@@ -116,7 +117,7 @@ internal sealed class UpdatePage : UserControl, ILoadable, IReportsStatus, IDisp
     /// <summary>Plan, show it, ask, and only then run. Nothing is executed or recorded before the user agrees.</summary>
     void Start(List<UpdateCandidate> chosen, string emptyMessage)
     {
-        if (_running is { IsCompleted: false } || Services.Engine.Busy) { Say(Loc.T("uc.busy"), "Warn"); return; }
+        if (_isRunning || Services.Engine.Busy) { Say(Loc.T("uc.busy"), "Warn"); return; }
         chosen = chosen.Where(c => !Theme.Excluded.Contains(Key(c))).ToList();
         if (chosen.Count == 0) { Say(emptyMessage + " " + DateTime.Now.ToString("HH:mm:ss"), "Muted"); return; }
         var opt = new RunOptions { UseBroker = Services.UseBroker, AcceptSourceAgreements = Theme.WingetConsent == true };
@@ -139,6 +140,7 @@ internal sealed class UpdatePage : UserControl, ILoadable, IReportsStatus, IDisp
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
         Say($"{Loc.T("uc.running")}: {plan.Count}", "Blue");
+        _isRunning = true;
         _running = RunAsync(plan, opt, token);
         Render();
     }
@@ -147,6 +149,7 @@ internal sealed class UpdatePage : UserControl, ILoadable, IReportsStatus, IDisp
     {
         try { await Task.Run(() => Services.Engine.Run(plan, opt, token)); }
         catch (Exception ex) { Say(ex.Message, "Red"); }
+        finally { _isRunning = false; }   // before the final drawing, so the buttons come back
         int ok = plan.Count(o => o.State == OpState.Succeeded), bad = plan.Count(o => o.State is OpState.Failed or OpState.Unknown), other = plan.Count - ok - bad;
         Say($"{Loc.T("uc.summary")}: {ok} {Loc.T("os.Succeeded")}, {bad} {Loc.T("os.Failed")}" + (other > 0 ? $", {other} {Loc.T("ui.other")}" : ""), bad > 0 ? "Warn" : "Mint");
         foreach (var o in plan.Where(o => o.State == OpState.Succeeded)) _selected.Remove(o.Source + "|" + o.Target);
@@ -158,7 +161,7 @@ internal sealed class UpdatePage : UserControl, ILoadable, IReportsStatus, IDisp
     {
         var g = new Grid { Margin = new Thickness(0, 0, 0, 1) };
         if (alt) g.Background = Ui.B("RowAlt");
-        for (int i = 0; i < Weights.Length; i++) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Weights[i], GridUnitType.Star) });
+        for (int i = 0; i < Weights.Length; i++) g.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 0 ? new GridLength(34) : i >= 6 ? new GridLength(112) : new GridLength(Weights[i], GridUnitType.Star) });
         void Cell(int col, UIElement e) { Grid.SetColumn(e, col); g.Children.Add(e); }
         TextBlock T(string text, string brush = "Text") { var t = Ui.Text(text, header ? 11 : 13, header ? "Muted" : brush, header, wrap: false); t.Margin = new Thickness(8, header ? 4 : 8, 8, header ? 6 : 8); t.VerticalAlignment = VerticalAlignment.Center; if (!header && text.Length > 16) t.ToolTip = text; return t; }
         for (int i = 1; i <= 4; i++) Cell(i, T(cells[i]));
@@ -169,7 +172,7 @@ internal sealed class UpdatePage : UserControl, ILoadable, IReportsStatus, IDisp
         bool excluded = Theme.Excluded.Contains(key);
         _ops.TryGetValue(key, out var op);
         bool active = op is not null && !op.IsTerminal && op.State != OpState.Planned;
-        bool running = _running is { IsCompleted: false };
+        bool running = _isRunning;
 
         var box = new CheckBox { IsChecked = _selected.Contains(key), IsEnabled = !excluded && !running, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
         AutomationProperties.SetName(box, c.Name);
@@ -219,7 +222,7 @@ internal sealed class UpdatePage : UserControl, ILoadable, IReportsStatus, IDisp
     {
         _rows.Children.Clear(); _notes.Children.Clear();
         _selCount.Text = _selected.Count.ToString();
-        bool running = _running is { IsCompleted: false };
+        bool running = _isRunning;
         _run.IsEnabled = !running; _retry.IsEnabled = !running; _scan.IsEnabled = !running && !_busyScan;
         if (_data is null) return;
         foreach (var src in _data.Sources)

@@ -2,9 +2,30 @@
 
 Durumlar: **DOĞRULANDI** (otomatik test ya da CI çıktısıyla kanıtlı) · **TEST BEKLİYOR** (yazıldı, gerçek donanımda/elle denenmedi) · **EKSİK** · **ENGELLİ** (dış koşula bağlı).
 
+## C. Alpha.4 değerlendirmesinden kalan maddeler → alpha.5
+
+| # | Madde | Durum | Kanıt / not |
+|---|---|---|---|
+| C-01 | Bulgu sayımı tutarsız (18'e karşı 19) | DOĞRULANDI | B bölümündeki sayım satırı |
+| C-02 | WMI: sorgu bazlı sınır | DOĞRULANDI | 15 sn (alpha.2'den beri) |
+| C-03 | WMI: toplam analiz sınırı | DOĞRULANDI | 90 sn; `ISOTEST.txt` |
+| C-04 | WMI: izole yardımcı süreç | DOĞRULANDI | Analiz ayrı süreçte; takılan süreç sonlandırılıyor (8,1 sn'de durduruldu, süreç kalmadı) |
+| C-05 | İptal edilen sorguların geç sonuçları yok sayılsın | DOĞRULANDI | Süreç sonlandırılır, sonuç dosyası silinir |
+| C-06 | Eşzamanlı sorgu sınırı | DOĞRULANDI | En çok 3; birim testi |
+| C-07 | Tekrarlanan takılmada sağlayıcıyı geçici kapat | DOĞRULANDI | 2 takılma → 10 dk atla; birim testi + `ISOTEST.txt` |
+| C-08 | Arayüz takılmadan çalışsın | DOĞRULANDI | Bekleme sırasında 8,1 sn'de 73 zamanlayıcı tiki |
+| C-09 | Kapanışta yardımcı süreçlerin temizlenmesi | KISMEN | İptalde süreç sonlandırılıyor (test edildi); pencere kapatma yolu elle denenmedi |
+| C-10 | Askıda kalan sağlayıcı test ikizi | DOĞRULANDI | Çalışan süreçte sonsuz bekleyen bölüm + `Wmi.TestProvider`. Gerçek bozuk sağlayıcı yok |
+| C-11 | Bellek: ayrı ölçümler | DOĞRULANDI | 10 sayaç; `STRESS.txt`, `pro/soak/` |
+| C-12 | 30 dk / 2 sa / 8 sa dayanıklılık | KISMEN | 30 dk her gönderimde çalışıyor; 2 sa ve 8 sa iş akışında seçenek olarak var ama **çalıştırılmadı** (GitHub işleri en fazla 6 saat sürer; 8 saat ayrı makine ister) |
+| C-13 | 115 MB artışın nedeni | KISMEN | Yönetilen yığın, tutamaç, GDI, USER sabit; artış özel bellekte ve koşudan koşuya değişiyor (14–115 MB). Yerel yığın ayrıca ölçülmedi; kesin neden bulunmadı |
+| C-14 | Yeniden başlatma: beş ayrı durum | DOĞRULANDI | Birim testleri; kayıt defteri yalnızca okunur |
+
 ## B. PRO 2.0.0-alpha.3 kaynak kodu denetimi (ChatGPT) → alpha.4
 
-Her bulgu kaynak kodda ayrıca okundu. 18 bulgunun 18'i doğru çıktı; ikisinde çözüm önerilenden bilerek farklı (P1-06, P0-04), biri kanıtlanamıyor (P1-12). Kanıt dosyaları `dev/v2.0` dalında: `pro/BUILD-LOG.txt`, `pro/TEST-RESULTS.txt`, `pro/shots/`, `pro/uitest/UITEST.txt`, `pro/uitest/STRESS.txt`, `pro/dist/RELEASE-BUILD.txt`, `pro/ci-2022/`.
+Her bulgu kaynak kodda ayrıca okundu. 18 bulgunun 18'i doğru çıktı; ikisinde çözüm önerilenden bilerek farklı (P1-06, P0-04), biri kanıtlanamıyor (P1-12).
+
+**Sayım (her bulgu tek kimlik, tek durum):** DOĞRULANDI 10 (P0-01, P0-02, P0-03, P0-05, P1-01, P1-02, P1-03, P1-04, P1-06, P1-09) · KISMEN 3 (P0-04, P1-08, P1-11) · TEST BEKLİYOR 4 (P1-05, P1-07, P1-10, P1-13) · KANITLANAMIYOR 1 (P1-12) = 18. Alpha.4 raporundaki "11 doğrulandı" yanlıştı: derleme kapısı (P0-01) iki kez sayılmıştı. Kanıt dosyaları `dev/v2.0` dalında: `pro/BUILD-LOG.txt`, `pro/TEST-RESULTS.txt`, `pro/shots/`, `pro/uitest/UITEST.txt`, `pro/uitest/STRESS.txt`, `pro/dist/RELEASE-BUILD.txt`, `pro/ci-2022/`.
 
 | # | Bulgu | Kaynakta doğrulama | Durum | Kanıt / not |
 |---|---|---|---|---|

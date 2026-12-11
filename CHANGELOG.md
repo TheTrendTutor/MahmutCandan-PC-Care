@@ -1,5 +1,28 @@
 # Değişiklik günlüğü
 
+## PRO 2.0.0-alpha.5 — 2026-12-11 (dev/v2.0)
+Program artık yalnızca okumuyor: seçilen programları gerçekten güncelliyor. Bunun için ortak bir işlem motoru, işlem geçmişi ve yükseltilmiş yardımcı motor (MC Admin Broker) eklendi.
+
+**Yeni**
+- **İşlem motoru:** plan → onay → kayıt → (gerekirse yetki) → yürütme → sonucu yeniden okuyup doğrulama. 16 işlem durumu. Kurulum "başarılı" kodu döndürse bile sürüm değişmediyse işlem **başarısız** sayılır.
+- **Gerçek program güncelleme (WinGet):** tekli ve toplu. Her paket tek tek, seçilen sürüme güncellenir; `--all` hiç kullanılmaz. Paket sözleşmeleri ayrıca sorulur. Bir paketin hatası kuyruğu durdurmaz. Güvenli iptal: çalışan kurulum biter, sıradakiler başlamaz. Başarısızları yeniden dene. Hariç tutma listesi.
+- **MC Admin Broker:** arayüz normal haklarla çalışır; toplu güncelleme için tek Windows onayıyla yükseltilmiş yardımcı başlar, işi bitince kapanır. Yalnızca tipli, doğrulanmış istekleri kabul eder; genel komut çalıştırma yoktur.
+- **İşlem geçmişi sayfası:** her işlem, önceki/sonraki sürüm, sonuç, süre, hata açıklaması. Program işlem sırasında kapanırsa sonraki açılışta yarım işlemler işaretlenir ve gerçek durum okunur; hiçbir işlem kendiliğinden yeniden çalıştırılmaz.
+- **Yeni güncelleme merkezi:** özet kartları, seçim kutuları, satır başına Güncelle / Hariç tut, işlem durumu, belirsiz ilerleme çubuğu (WinGet gerçek yüzde vermediği için uydurma yüzde yok).
+
+**Alpha.4'ten kalanlar**
+- **Analiz ayrı süreçte:** yanıt vermeyen bir Windows sorgusu artık gerçekten durdurulabiliyor (süreç sonlandırılır). Süre sınırı 150 → 90 sn. Aynı bölüm iki kez üst üste takılırsa 10 dakika atlanır ve ana ekranda belirtilir. Aynı anda en çok 3 WMI sorgusu.
+- **Yeniden başlatma durumu** beş ayrı yanıt: Windows güncellemesi / kurulum / yalnızca bekleyen dosya işlemleri (zorunlu değil) / gereksinim yok / doğrulanamadı.
+- **Kaynak ölçümü:** özel bellek, çalışma kümesi, yönetilen yığın, tutamaç, GDI, USER, iş parçacığı, görsel nesne, dinleyici ve canlı sayfa ayrı ayrı ölçülüyor; 30 dakikalık uzun test ayrı bir iş olarak çalışıyor.
+- Denetim takibinde bulgu sayımı düzeltildi (18 bulgu: 10 doğrulandı, 3 kısmen, 4 test bekliyor, 1 kanıtlanamıyor).
+
+**Düzeltilen hatalar (testlerin yakaladığı)**
+- Bir güncellemeden sonra satır düğmeleri devre dışı kalıyordu (düğme testi yakaladı).
+- Bölümler çalışan süreçten boş dönüyordu (birim testi yakaladı).
+- Boş tabloda "CSV kaydet" hiçbir şey yapmıyordu; artık nedenini söylüyor.
+
+**Testler:** 97 → 166 birim testi; gerçek güncelleme testi (doğrudan ve yardımcı üzerinden), yardımcıya saldırı testi (24 denetim), izolasyon testi (12 denetim).
+
 ## PRO 2.0.0-alpha.4 — 2026-12-11 (dev/v2.0)
 ChatGPT'nin alpha.3 kaynak denetiminin Parti 1 (kritik) ve Parti 2 (kaynak kodu) bulguları. Hâlâ yalnızca salt okunur; kurma/güncelleme/ayar değiştirme Alpha.5 ve sonrasının işi.
 
