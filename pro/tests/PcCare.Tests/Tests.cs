@@ -549,3 +549,429 @@ public class MiscAlpha4Tests
         Assert.Throws<OperationCanceledException>(() => Inventory.Collect(cts.Token));
     }
 }
+
+// ============================ alpha.5: operation engine, journal, WinGet layer, helper protocol ============================
+
+sealed class FakeTool : IUpgradeExecutor, IPackageState
+{
+    public string Via { get; set; } = "direct";
+    public Func<PackageRef, ToolRun> OnUpgrade = _ => new ToolRun(true, false, 0, "", "");
+    public Dictionary<string, string?> Versions = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> Calls = new();
+    public bool UpgradeChangesVersion = true;
+    public ToolRun Upgrade(PackageRef p, bool a, bool b, Action<string>? onLine)
+    {
+        Calls.Add(p.Id + "@" + p.Version + (a ? "+pkgAgree" : ""));
+        var run = OnUpgrade(p);
+        if (run.Started && !run.TimedOut && run.ExitCode == 0 && UpgradeChangesVersion) Versions[p.Id] = p.Version;
+        return run;
+    }
+    public string? InstalledVersion(PackageRef p) => Versions.TryGetValue(p.Id, out var v) ? v : null;
+    public void Dispose() { }
+}
+
+public class OperationEngineTests : IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "mcpc-tests-" + Guid.NewGuid().ToString("N"));
+    readonly FakeTool _tool = new();
+    readonly RunOptions _opt = new();
+    public OperationEngineTests() { Directory.CreateDirectory(_dir); Loc.Lang = "en"; _tool.Versions["A.App"] = "1.0"; _tool.Versions["B.App"] = "1.0"; _tool.Versions["C.App"] = "1.0"; }
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+    string HistoryFile => Path.Combine(_dir, "history.jsonl");
+    OperationEngine Engine(Func<IUpgradeExecutor>? elevated = null, string? path = null) => new(new HistoryStore(path ?? HistoryFile), _tool, () => _tool, elevated);
+    static UpdateCandidate C(string id, string cur = "1.0", string next = "2.0") => new(id, id, "winget", cur, next);
+    List<Operation> Go(OperationEngine e, params UpdateCandidate[] c) { var (plan, _) = e.Plan(c, _opt); foreach (var o in plan) o.ConsentGiven = true; e.Run(plan, _opt, default); return plan; }
+
+    [Fact] public void SuccessfulUpdateIsVerifiedAndRecorded()
+    {
+        var e = Engine(); var op = Go(e, C("A.App"))[0];
+        Assert.Equal(OpState.Succeeded, op.State); Assert.True(op.Verified); Assert.Equal("2.0", op.ActualState); Assert.Equal("1.0", op.PreviousState);
+        Assert.NotNull(op.StartedAt); Assert.NotNull(op.FinishedAt); Assert.False(op.Reversible);
+        var saved = new HistoryStore(HistoryFile).Load().Single();
+        Assert.Equal(OpState.Succeeded, saved.State); Assert.Equal(op.Id, saved.Id);
+    }
+
+    [Fact] public void SuccessCodeButUnchangedVersionIsAFailure()
+    {
+        _tool.UpgradeChangesVersion = false;
+        var op = Go(Engine(), C("A.App"))[0];
+        Assert.Equal(OpState.Failed, op.State); Assert.False(op.Verified); Assert.Equal("op.versionUnchanged", op.ErrorKey);
+    }
+
+    [Fact] public void SuccessCodeButUnreadableVersionIsUnknownNotSuccess()
+    {
+        _tool.Versions.Remove("A.App"); _tool.UpgradeChangesVersion = false;
+        var op = Go(Engine(), C("A.App"))[0];
+        Assert.Equal(OpState.Unknown, op.State); Assert.Null(op.Verified);
+    }
+
+    [Theory]
+    [InlineData(0x8A150111, OpState.Failed, "wg.inUse")] [InlineData(0x8A150105, OpState.Failed, "wg.diskFull")] [InlineData(0x8A150107, OpState.Failed, "wg.noNetwork")]
+    [InlineData(0x8A150041, OpState.Failed, "wg.packageAgreements")] [InlineData(0x8A150014, OpState.Failed, "wg.notFound")] [InlineData(0x8A150010, OpState.Failed, "wg.notApplicableInstaller")]
+    [InlineData(0x8A15010C, OpState.Cancelled, "wg.cancelledByUser")] [InlineData(0x8A150045, OpState.Failed, "wg.sourceUnavailable")] [InlineData(0x8A150011, OpState.Failed, "wg.hashMismatch")]
+    [InlineData(0x8A150068, OpState.Failed, "wg.pinned")] [InlineData(1603u, OpState.Failed, "wg.failed")]
+    public void ToolErrorsBecomeTheRightOutcome(uint code, OpState expected, string key)
+    {
+        _tool.OnUpgrade = _ => new ToolRun(true, false, unchecked((int)code), "some output", "");
+        var op = Go(Engine(), C("A.App"))[0];
+        Assert.Equal(expected, op.State); Assert.Equal(key, op.ErrorKey); Assert.Equal(unchecked((int)code), op.ExitCode); Assert.NotEqual(true, op.Verified);
+        Assert.True(Loc.Has(key), key);
+    }
+
+    [Fact] public void RestartRequiredIsReportedAsSuch()
+    {
+        _tool.OnUpgrade = p => { _tool.Versions[p.Id] = p.Version; return new ToolRun(true, false, unchecked((int)0x8A150109), "", ""); };
+        var op = Go(Engine(), C("A.App"))[0];
+        Assert.Equal(OpState.RestartRequired, op.State); Assert.True(op.RestartRequired); Assert.True(op.Verified);
+    }
+
+    [Fact] public void ErrorCodeButUpdatedVersionIsPartialSuccess()
+    {
+        _tool.OnUpgrade = p => { _tool.Versions[p.Id] = p.Version; return new ToolRun(true, false, 3010, "", ""); };
+        var op = Go(Engine(), C("A.App"))[0];
+        Assert.Equal(OpState.PartiallySucceeded, op.State); Assert.True(op.Verified);
+    }
+
+    [Fact] public void OneFailureDoesNotStopTheQueue()
+    {
+        _tool.OnUpgrade = p => p.Id == "B.App" ? new ToolRun(true, false, unchecked((int)0x8A150111), "", "") : new ToolRun(true, false, 0, "", "");
+        var plan = Go(Engine(), C("A.App"), C("B.App"), C("C.App"));
+        Assert.Equal(new[] { OpState.Succeeded, OpState.Failed, OpState.Succeeded }, plan.Select(o => o.State));
+        Assert.Equal(3, _tool.Calls.Count);
+        Assert.Equal(3, new HistoryStore(HistoryFile).Load().Count(o => o.IsTerminal));
+    }
+
+    [Fact] public void EachPackageIsUpdatedOnItsOwnToTheChosenVersion()
+    {
+        Go(Engine(), C("A.App", "1.0", "2.5"), C("B.App", "1.0", "3.1"));
+        Assert.Equal(new[] { "A.App@2.5", "B.App@3.1" }, _tool.Calls);
+    }
+
+    [Fact] public void NothingRunsWithoutConsent()
+    {
+        var e = Engine(); var (plan, _) = e.Plan(new[] { C("A.App") }, _opt);
+        e.Run(plan, _opt, default);
+        Assert.Empty(_tool.Calls); Assert.Equal(OpState.Cancelled, plan[0].State); Assert.Equal("op.noConsent", plan[0].ErrorKey);
+        Assert.False(File.Exists(HistoryFile));
+    }
+
+    [Fact] public void AFinishedOperationIsNeverRunAgain()
+    {
+        var e = Engine(); var plan = Go(e, C("A.App"));
+        e.Run(plan, _opt, default); e.Run(plan, _opt, default);
+        Assert.Single(_tool.Calls); Assert.Equal(OpState.Succeeded, plan[0].State);
+    }
+
+    [Fact] public void DuplicatesAndHostileIdsAreRefusedAtPlanning()
+    {
+        var (plan, refused) = Engine().Plan(new[] { C("A.App"), C("A.App"), C("bad id & calc"), C("--all"), new UpdateCandidate("x", "A.App", "evil", "1", "2"), C("B.App", "1", "2 --override x") }, _opt);
+        Assert.Single(plan);
+        Assert.Equal(new[] { "duplicate", "invalid-id", "invalid-id", "invalid-source", "invalid-version" }, refused.Select(r => r.reason));
+    }
+
+    [Fact] public void CancelStopsWhatHasNotStarted()
+    {
+        using var cts = new CancellationTokenSource();
+        _tool.OnUpgrade = p => { cts.Cancel(); return new ToolRun(true, false, 0, "", ""); };   // cancel arrives while the first package installs
+        var e = Engine(); var (plan, _) = e.Plan(new[] { C("A.App"), C("B.App"), C("C.App") }, _opt);
+        foreach (var o in plan) o.ConsentGiven = true;
+        e.Run(plan, _opt, cts.Token);
+        Assert.Equal(OpState.Succeeded, plan[0].State);                       // the running one was allowed to finish
+        Assert.All(plan.Skip(1), o => { Assert.Equal(OpState.Cancelled, o.State); Assert.Equal("op.cancelledBeforeStart", o.ErrorKey); });
+        Assert.Single(_tool.Calls);
+    }
+
+    [Fact] public void IfTheJournalCannotBeWrittenNothingIsStarted()
+    {
+        var blocker = Path.Combine(_dir, "iamafile"); File.WriteAllText(blocker, "x");
+        var e = Engine(path: Path.Combine(blocker, "history.jsonl"));       // parent "folder" is a file: cannot be created
+        var plan = Go(e, C("A.App"));
+        Assert.Empty(_tool.Calls); Assert.Equal(OpState.Failed, plan[0].State); Assert.Equal("op.historyWrite", plan[0].ErrorKey);
+        Assert.Equal("1.0", _tool.Versions["A.App"]);
+    }
+
+    [Fact] public void DeclinedElevationCancelsEverythingAndRunsNothing()
+    {
+        _opt.UseBroker = true;
+        var plan = Go(Engine(elevated: () => throw new ElevationDeniedException()), C("A.App"), C("B.App"));
+        Assert.Empty(_tool.Calls);
+        Assert.All(plan, o => { Assert.Equal(OpState.Cancelled, o.State); Assert.Equal("op.elevationDenied", o.ErrorKey); });
+    }
+
+    [Fact] public void HelperThatCannotStartIsAFailureNotAHang()
+    {
+        _opt.UseBroker = true;
+        var plan = Go(Engine(elevated: () => throw new BrokerUnavailableException("nope")), C("A.App"));
+        Assert.Equal(OpState.Failed, plan[0].State); Assert.Equal("op.brokerUnavailable", plan[0].ErrorKey); Assert.Empty(_tool.Calls);
+    }
+
+    [Fact] public void InstallerThatRefusesElevationIsRetriedWithoutTheHelper()
+    {
+        _opt.UseBroker = true;
+        var elevated = new FakeTool { Via = "broker", OnUpgrade = _ => new ToolRun(true, false, WingetCommand.ProhibitsElevation, "", "") };
+        var plan = Go(Engine(elevated: () => elevated), C("A.App"));
+        Assert.Single(elevated.Calls); Assert.Single(_tool.Calls);
+        Assert.Equal(OpState.Succeeded, plan[0].State); Assert.Equal("direct", plan[0].Via);
+    }
+
+    [Fact] public void TimeoutIsUnknownNotFailure()
+    {
+        _tool.OnUpgrade = _ => new ToolRun(true, true, -1, "", "");
+        var op = Go(Engine(), C("A.App"))[0];
+        Assert.Equal(OpState.Unknown, op.State); Assert.Equal("op.timeout", op.ErrorKey);
+    }
+
+    [Fact] public void MissingToolIsNotSupported()
+    {
+        _tool.OnUpgrade = _ => new ToolRun(false, false, -1, "", "");
+        Assert.Equal(OpState.NotSupported, Go(Engine(), C("A.App"))[0].State);
+    }
+
+    [Fact] public void PackageAgreementFlagIsOnlyPassedWhenAccepted()
+    {
+        Go(Engine(), C("A.App")); _opt.AcceptPackageAgreements = true; Go(Engine(), C("B.App"));
+        Assert.Equal(new[] { "A.App@2.0", "B.App@2.0+pkgAgree" }, _tool.Calls);
+    }
+
+    [Fact] public void EveryStateAndErrorKeyHasText()
+    {
+        foreach (var s in Enum.GetNames<OpState>()) Assert.True(Loc.Has("os." + s), s);
+        foreach (var k in new[] { "op.unverified", "op.versionUnchanged", "op.errorButUpdated", "op.interrupted", "op.interruptedBeforeStart", "op.interruptedButDone", "op.notPlanned", "op.noConsent", "op.busy", "op.historyWrite", "op.elevationDenied", "op.brokerUnavailable", "op.cancelledBeforeStart", "op.unexpected", "op.rejected", "op.timeout", "op.verified", "op.notReversible", "optype.winget.upgrade" })
+            Assert.True(Loc.Has(k), k);
+        foreach (var n in Enum.GetNames<Inventory.RebootNeed>()) Assert.True(Loc.Has("reboot." + n), n);
+        foreach (var c in HistoryView.Columns) Assert.True(Loc.Has(c), c);
+    }
+
+    // ---- journal
+    [Fact] public void JournalSurvivesDamagedAndTruncatedLines()
+    {
+        var store = new HistoryStore(HistoryFile);
+        var a = new Operation { Type = "winget.upgrade", Target = "A.App", State = OpState.Succeeded }; var b = new Operation { Type = "winget.upgrade", Target = "B.App", State = OpState.Failed };
+        store.Append(a); store.Append(b);
+        File.AppendAllText(HistoryFile, "{\"Id\":\"broken\",\"State\":\"Succeeded\"}\tDEADBEEF0000\n");   // wrong checksum
+        File.AppendAllText(HistoryFile, "{\"Id\":\"trunc");                                               // power cut mid-line
+        var again = new HistoryStore(HistoryFile); var list = again.Load();
+        Assert.Equal(new[] { a.Id, b.Id }, list.Select(o => o.Id)); Assert.Equal(2, again.DamagedLines);
+    }
+
+    [Fact] public void LatestStateOfAnOperationWins()
+    {
+        var store = new HistoryStore(HistoryFile); var op = new Operation { Target = "A.App", State = OpState.Queued };
+        store.Append(op); op.State = OpState.Installing; store.Append(op); op.State = OpState.Succeeded; store.Append(op);
+        Assert.Equal(OpState.Succeeded, new HistoryStore(HistoryFile).Load().Single().State);
+    }
+
+    [Fact] public void InterruptedOperationsAreMarkedAndNeverRerun()
+    {
+        var store = new HistoryStore(HistoryFile);
+        var notStarted = new Operation { Type = "winget.upgrade", Target = "A.App", State = OpState.Queued };
+        var midway = new Operation { Type = "winget.upgrade", Target = "B.App", State = OpState.Installing, StartedAt = DateTime.UtcNow, PreviousState = "1.0", DesiredState = "2.0" };
+        var midwayDone = new Operation { Type = "winget.upgrade", Target = "C.App", State = OpState.Installing, StartedAt = DateTime.UtcNow, PreviousState = "1.0", DesiredState = "2.0" };
+        var done = new Operation { Type = "winget.upgrade", Target = "D.App", State = OpState.Succeeded };
+        foreach (var o in new[] { notStarted, midway, midwayDone, done }) store.Append(o);
+        var fixedOps = new HistoryStore(HistoryFile).RecoverInterrupted(o => o.Target == "C.App" ? (OpState.Succeeded, true, "2.0") : (OpState.Unknown, null, null));
+        Assert.Equal(3, fixedOps.Count);
+        var now = new HistoryStore(HistoryFile).Load().ToDictionary(o => o.Target);
+        Assert.Equal(OpState.Cancelled, now["A.App"].State); Assert.Equal(OpState.Unknown, now["B.App"].State); Assert.Equal("op.interrupted", now["B.App"].ErrorKey);
+        Assert.Equal(OpState.Succeeded, now["C.App"].State); Assert.Equal("op.interruptedButDone", now["C.App"].ErrorKey);
+        Assert.Equal(OpState.Succeeded, now["D.App"].State);
+        Assert.Empty(_tool.Calls);
+        Assert.Empty(new HistoryStore(HistoryFile).RecoverInterrupted());   // second start: nothing left to fix
+    }
+
+    [Fact] public void HistoryTableListsNewestFirstWithoutSecrets()
+    {
+        Go(Engine(), C("A.App")); _tool.UpgradeChangesVersion = false; Go(Engine(), C("B.App"));
+        var t = HistoryView.Build(new HistoryStore(HistoryFile));
+        Assert.Equal(2, t.Rows.Count); Assert.Equal("B.App", t.Rows[0][2]); Assert.Equal("Failed", t.Rows[0][5]); Assert.Equal("Succeeded", t.Rows[1][5]);
+        Assert.All(t.Rows, row => Assert.Equal(HistoryView.Columns.Length, row.Length));
+        var raw = File.ReadAllText(HistoryFile);
+        Assert.DoesNotContain(Environment.UserName, raw, StringComparison.OrdinalIgnoreCase);
+    }
+}
+
+public class WingetLayerTests
+{
+    [Theory]
+    [InlineData("Git.Git", true)] [InlineData("Microsoft.VisualStudioCode", true)] [InlineData("9NKSQGP7F2NH", true)] [InlineData("Notepad++.Notepad++", true)]
+    [InlineData("", false)] [InlineData("a", false)] [InlineData("Git.Git & calc", false)] [InlineData("--all", false)] [InlineData("-x.y", false)] [InlineData("a..b", false)]
+    [InlineData("Git.Git\"", false)] [InlineData("Git.Git;calc", false)] [InlineData("Git/Git", false)] [InlineData("Git\\Git", false)] [InlineData("Gıt.Gıt", false)] [InlineData("a b", false)]
+    public void PackageIdValidation(string id, bool ok) => Assert.Equal(ok, WingetCommand.IsValidId(id));
+
+    [Fact] public void UpgradeCommandIsExactAndNeverBulk()
+    {
+        var a = WingetCommand.UpgradeArgs(new PackageRef("Git.Git", "winget", "2.47.1"), false, false)!;
+        Assert.Equal(new[] { "upgrade", "--id", "Git.Git", "--exact", "--source", "winget", "--version", "2.47.1", "--silent", "--disable-interactivity" }, a);
+        Assert.DoesNotContain("--all", a); Assert.DoesNotContain("--accept-package-agreements", a); Assert.DoesNotContain("--accept-source-agreements", a);
+        var b = WingetCommand.UpgradeArgs(new PackageRef("Git.Git", "msstore", null), true, true)!;
+        Assert.Contains("--accept-package-agreements", b); Assert.Contains("--accept-source-agreements", b); Assert.DoesNotContain("--version", b);
+        Assert.Null(WingetCommand.UpgradeArgs(new PackageRef("Git.Git", "winget", "1 --x"), false, false));
+        Assert.Null(WingetCommand.UpgradeArgs(new PackageRef("Git.Git", "other", null), false, false));
+    }
+
+    [Fact] public void InstalledVersionIsReadWithoutDependingOnTheHeaderLanguage()
+    {
+        var en = "Name  Id       Version  Available Source\n-----------------------------------------\nGit   Git.Git  2.47.1   2.48.0    winget\n";
+        var tr = "Ad    Kimlik   Sürüm    Mevcut    Kaynak\n-----------------------------------------\nGit   Git.Git  2.48.0             winget\n";
+        Assert.Equal("2.47.1", WingetCommand.InstalledVersionFromList(en, "Git.Git"));
+        Assert.Equal("2.48.0", WingetCommand.InstalledVersionFromList(tr, "Git.Git"));
+        Assert.Null(WingetCommand.InstalledVersionFromList("No installed package found matching input criteria.", "Git.Git"));
+        Assert.Equal("4.5.0", WingetCommand.InstalledVersionFromList("App  Vendor.App  < 4.5.0  5.0  winget", "Vendor.App"));
+    }
+
+    [Fact] public void ProgressPhasesComeFromLanguageIndependentSignals()
+    {
+        Assert.Equal(OpState.Downloading, WingetProgress.Phase("Downloading https://example.org/setup.exe", OpState.Installing));
+        Assert.Equal(OpState.Downloading, WingetProgress.Phase("İndiriliyor https://example.org/setup.exe", OpState.Queued));
+        Assert.Null(WingetProgress.Phase("  ██████▒▒▒▒  1.2 MB / 3.4 MB", OpState.Downloading));
+        Assert.Equal(OpState.Installing, WingetProgress.Phase("Paket yüklemesi başlatılıyor...", OpState.Downloading));
+        Assert.Null(WingetProgress.Phase("", OpState.Downloading));
+    }
+
+    [Theory]
+    [InlineData(Inventory.RebootNeed.WindowsUpdate, true, false, false, false)] [InlineData(Inventory.RebootNeed.WindowsUpdate, false, true, true, true)]
+    [InlineData(Inventory.RebootNeed.Installation, false, false, true, true)] [InlineData(Inventory.RebootNeed.FileOperationsOnly, false, false, false, true)]
+    [InlineData(Inventory.RebootNeed.None, false, false, false, false)]
+    public void RestartReasonsAreClassified(Inventory.RebootNeed expected, bool wu, bool cbs, bool installer, bool files) =>
+        Assert.Equal(expected, Inventory.Classify(new Inventory.RebootIndicators(wu, cbs, installer, files)));
+
+    [Fact] public void RestartUnknownWhenNothingCouldBeRead()
+    {
+        Assert.Equal(Inventory.RebootNeed.Unknown, Inventory.Classify(new Inventory.RebootIndicators(null, null, null, true)));
+        Assert.Equal(Inventory.RebootNeed.None, Inventory.Classify(new Inventory.RebootIndicators(false, null, false, null)));
+        Assert.NotEqual(Inventory.RebootNeed.Unknown, Inventory.Classify(Inventory.ReadRebootIndicators()));   // readable on a normal machine
+    }
+}
+
+public class BrokerProtocolTests
+{
+    sealed class CountingRunner : IWingetRunner
+    {
+        public List<string[]> Runs = new();
+        public ToolRun Run(string[] args, int timeoutSeconds, Action<string>? onLine) { Runs.Add(args); onLine?.Invoke("line"); return new ToolRun(true, false, 0, "done", ""); }
+    }
+    readonly CountingRunner _runner = new();
+    long _seq;
+    BrokerMsg Req(string op, Dictionary<string, string>? args = null, string? id = null, long? seq = null) =>
+        new() { Kind = "request", Seq = seq ?? ++_seq, RequestId = id ?? Guid.NewGuid().ToString("N"), Op = op, Args = args ?? new() };
+    static Dictionary<string, string> Up(string id, string source = "winget") => new() { ["id"] = id, ["source"] = source };
+
+    [Fact] public void OnlyTypedValidatedRequestsReachTheTool()
+    {
+        var b = new BrokerLogic(_runner);
+        var hostile = new (BrokerMsg msg, string reject)[]
+        {
+            (Req("shell.run", new() { ["cmd"] = "calc.exe" }), "unknown-operation"),
+            (Req("powershell", new() { ["script"] = "iex ..." }), "unknown-operation"),
+            (Req("winget.upgrade", Up("Git.Git & calc.exe")), "invalid-id"),
+            (Req("winget.upgrade", Up("--all")), "invalid-id"),
+            (Req("winget.upgrade", Up("Git.Git", "https://evil")), "invalid-source"),
+            (Req("winget.upgrade", new() { ["id"] = "Git.Git", ["source"] = "winget", ["version"] = "1 --override /x" }), "invalid-version"),
+            (Req("winget.upgrade", new() { ["id"] = "Git.Git", ["source"] = "winget", ["override"] = "/x" }), "unexpected-arguments"),
+            (Req("winget.upgrade", new() { ["id"] = "Git.Git" }), "missing-arguments"),
+            (Req("winget.upgrade", new() { ["id"] = "Git.Git", ["source"] = "winget", ["acceptPackageAgreements"] = "1" }), "invalid-flag"),
+            (Req("ping", new() { ["x"] = "y" }), "unexpected-arguments"),
+            (Req("ping", null, "short"), "invalid-request-id"),
+            (new BrokerMsg { Kind = "result", Seq = ++_seq, RequestId = Guid.NewGuid().ToString("N"), Op = "ping" }, "not-a-request"),
+        };
+        foreach (var (msg, reject) in hostile) { var res = b.Handle(msg); Assert.False(res.Accepted, msg.Op); Assert.Equal(reject, res.Reject); }
+        Assert.Empty(_runner.Runs);
+        var ok = b.Handle(Req("winget.upgrade", new() { ["id"] = "Git.Git", ["source"] = "winget", ["version"] = "2.0", ["acceptPackageAgreements"] = "true" }));
+        Assert.True(ok.Accepted); Assert.True(ok.Started); Assert.Single(_runner.Runs);
+        Assert.Equal(new[] { "upgrade", "--id", "Git.Git", "--exact", "--source", "winget", "--version", "2.0", "--silent", "--disable-interactivity", "--accept-package-agreements" }, _runner.Runs[0]);
+    }
+
+    [Fact] public void ReplayedRequestsAreRefused()
+    {
+        var b = new BrokerLogic(_runner); var id = Guid.NewGuid().ToString("N");
+        Assert.True(b.Handle(Req("ping", null, id, 10)).Accepted);
+        Assert.Equal("replayed-request", b.Handle(Req("ping", null, id, 11)).Reject);
+        Assert.Equal("replayed-sequence", b.Handle(Req("ping", null, null, 10)).Reject);
+        Assert.Equal("replayed-sequence", b.Handle(Req("ping", null, null, 3)).Reject);
+        Assert.True(b.Handle(Req("ping", null, null, 12)).Accepted);
+    }
+
+    [Fact] public void SessionHasARequestLimit()
+    {
+        var b = new BrokerLogic(_runner);
+        for (int i = 0; i < BrokerProtocol.MaxRequestsPerSession; i++) Assert.True(b.Handle(Req("ping")).Accepted);
+        Assert.Equal("session-limit", b.Handle(Req("ping")).Reject);
+    }
+
+    [Fact] public void FramesAreSizeLimitedBeforeAnythingIsRead()
+    {
+        var ms = new MemoryStream();
+        BrokerProtocol.Write(ms, Req("ping")); ms.Position = 0;
+        Assert.Equal("ping", BrokerProtocol.Read(ms)!.Op);
+        Assert.Null(BrokerProtocol.Read(new MemoryStream()));                                            // clean close
+        Assert.Throws<BrokerProtocolException>(() => BrokerProtocol.Read(new MemoryStream(BitConverter.GetBytes(BrokerProtocol.MaxMessageBytes + 1))));
+        Assert.Throws<BrokerProtocolException>(() => BrokerProtocol.Read(new MemoryStream(BitConverter.GetBytes(-5))));
+        Assert.Throws<BrokerProtocolException>(() => BrokerProtocol.Read(new MemoryStream(BitConverter.GetBytes(100).Concat(new byte[10]).ToArray())));   // truncated body
+        Assert.Throws<BrokerProtocolException>(() => BrokerProtocol.Read(new MemoryStream(BitConverter.GetBytes(3).Concat("abc"u8.ToArray()).ToArray())));   // not JSON
+        Assert.Throws<BrokerProtocolException>(() => BrokerProtocol.Write(new MemoryStream(), new BrokerMsg { Text = new string('x', BrokerProtocol.MaxMessageBytes) }));
+    }
+
+    [Fact] public void DeclinedConsentPromptIsRecognised() { Assert.True(BrokerSession.IsElevationDenied(1223)); Assert.False(BrokerSession.IsElevationDenied(2)); }
+}
+
+public class IsolationTests
+{
+    [Fact] public void BreakerDisablesAfterTwoHangsAndRecoversAfterCooldown()
+    {
+        var now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        var b = new ProviderBreaker(() => now);
+        b.ReportHang("gpu"); Assert.Empty(b.Disabled());
+        b.ReportHang("gpu"); Assert.Equal(new[] { "gpu" }, b.Disabled());
+        now += ProviderBreaker.Cooldown - TimeSpan.FromSeconds(1); Assert.Single(b.Disabled());
+        now += TimeSpan.FromSeconds(2); Assert.Empty(b.Disabled());                 // tried again after the cooldown
+        b.ReportHang("gpu"); Assert.Empty(b.Disabled());                            // starts counting from zero
+        b.ReportHang("cpu"); b.ReportSuccess(new[] { "cpu" }); b.ReportHang("cpu"); Assert.Empty(b.Disabled());   // a success in between resets
+    }
+
+    [Fact] public void AnalysisResultSurvivesSerialisation()
+    {
+        Loc.Lang = "en";
+        var p = new AnalysisPayload { Inputs = new HealthInputs { ProtectionActive = true, FirewallAllOn = null, MinFreePercent = 42, HasBattery = false } };
+        p.Snapshot.Model = "Test PC"; p.Snapshot.RamBytes = 16UL << 30; p.Snapshot.Gpus.Add("GPU A");
+        var sec = new InfoSection("cpu", "Processor"); sec.Add("Model", "X"); sec.Add("TPM", null, whenMissing: InfoState.AccessDenied); sec.Add("Serial", "123", sensitive: true);
+        p.Snapshot.Sections.Add(sec);
+        var back = AnalysisWorker.Deserialize(AnalysisWorker.Serialize(p))!;
+        Assert.Equal("Test PC", back.Snapshot.Model); Assert.Equal(16UL << 30, back.Snapshot.RamBytes); Assert.Equal(new[] { "GPU A" }, back.Snapshot.Gpus);
+        var s2 = back.Snapshot.Sections.Single(); Assert.Equal("cpu", s2.Key); Assert.Equal("Processor", s2.Title); Assert.Equal(3, s2.Items.Count);
+        Assert.Equal(InfoState.AccessDenied, s2.Items[1].State); Assert.Null(s2.Items[1].Value); Assert.True(s2.Items[2].Sensitive);
+        Assert.True(back.Inputs.ProtectionActive); Assert.Null(back.Inputs.FirewallAllOn); Assert.Equal(42, back.Inputs.MinFreePercent); Assert.False(back.Inputs.HasBattery);
+    }
+
+    [Fact] public void SkippedSectionsAreNotRead()
+    {
+        var seen = new List<string>();
+        var snap = Inventory.Collect(default, seen.Add, new HashSet<string> { "gpu", "network" });
+        Assert.DoesNotContain("gpu", seen); Assert.DoesNotContain("network", seen); Assert.Contains("cpu", seen);
+        Assert.DoesNotContain(snap.Sections, s => s.Key is "gpu" or "network");
+        var h = new List<string>(); HealthCollector.Collect(h.Add, new HashSet<string> { "h.events" });
+        Assert.Equal(HealthCollector.StepNames.Length - 1, h.Count); Assert.DoesNotContain("h.events", h);
+    }
+
+    [Fact] public void WmiQueriesAreLimitedToThreeAtATime()
+    {
+        try
+        {
+            Wmi.ResetPeak();
+            Wmi.TestProvider = (_, _) => { Thread.Sleep(150); return (new List<Dictionary<string, object?>>(), WmiStatus.Ok); };
+            Parallel.For(0, 12, new ParallelOptions { MaxDegreeOfParallelism = 12 }, _ => Wmi.Query("root\\x", "Y", null, out _));
+            Assert.InRange(Wmi.PeakConcurrency, 1, Wmi.MaxConcurrentQueries);
+        }
+        finally { Wmi.TestProvider = null; }
+    }
+
+    [Fact] public void ASlowProviderGivesTimeoutNotAnEmptyAnswer()
+    {
+        try
+        {
+            Wmi.TestProvider = (_, _) => (null, WmiStatus.Timeout);
+            Assert.Null(Wmi.Query("root\\x", "Y", null, out var st)); Assert.Equal(WmiStatus.Timeout, st);
+        }
+        finally { Wmi.TestProvider = null; }
+    }
+}

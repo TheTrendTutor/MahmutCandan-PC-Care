@@ -67,8 +67,8 @@ jobs:
           }
           $png = @(Get-ChildItem pro/shots -Filter *.png).Count
           $ok = @(Get-ChildItem pro/shots -Filter ok-*.txt).Count
-          "runs=3 failedRuns=$bad png=$png (expected 36) okFiles=$ok (expected 3)" | Out-File pro/shots/SUMMARY.txt
-          if ($bad -ne 0 -or $png -ne 36 -or $ok -ne 3) { exit 1 }
+          "runs=3 failedRuns=$bad png=$png (expected 39) okFiles=$ok (expected 3)" | Out-File pro/shots/SUMMARY.txt
+          if ($bad -ne 0 -or $png -ne 39 -or $ok -ne 3) { exit 1 }
       - name: PRO button test (every button invoked on the real window)
         shell: pwsh
         run: |
@@ -84,6 +84,59 @@ jobs:
           if (-not $p.WaitForExit(1500000)) { $p.Kill(); 'result=TIMEOUT (25 min)' | Out-File pro/uitest/STRESS.txt; exit 1 }
           "process exit code: $($p.ExitCode)" | Out-File pro/uitest/STRESS.txt -Append
           if ($p.ExitCode -ne 0) { exit 1 }
+      - name: PRO isolation test (analysis worker with a section that never answers)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath out\MCPCCarePro.exe -ArgumentList '--isotest',"$pwd\pro\uitest" -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); 'result=TIMEOUT' | Out-File pro/uitest/ISOTEST.txt; exit 1 }
+          "process exit code: $($p.ExitCode)" | Out-File pro/uitest/ISOTEST.txt -Append
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: PRO admin helper test (hostile requests, wrong caller, wrong token)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath out\MCPCCarePro.exe -ArgumentList '--brokertest',"$pwd\pro\uitest" -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); 'result=TIMEOUT' | Out-File pro/uitest/BROKERTEST.txt; exit 1 }
+          $code = $p.ExitCode
+          # A different program opens a pipe and starts the helper against it: the helper must refuse to serve it (exit code 12).
+          $name = 'mcpccare-foreign' + [guid]::NewGuid().ToString('N')
+          $srv = New-Object System.IO.Pipes.NamedPipeServerStream($name, [System.IO.Pipes.PipeDirection]::InOut, 1, [System.IO.Pipes.PipeTransmissionMode]::Byte, [System.IO.Pipes.PipeOptions]::Asynchronous)
+          $ar = $srv.BeginWaitForConnection($null, $null)
+          $h = Start-Process -FilePath out\MCPCCarePro.exe -ArgumentList '--broker', $name, 'abc' -PassThru
+          $done = $h.WaitForExit(30000); if (-not $done) { $h.Kill() }
+          $foreign = $done -and $h.ExitCode -eq 12
+          "$(if ($foreign) { 'OK  ' } else { 'FAIL' }) helper started by a different program (PowerShell) refuses to serve it -> exit $(if ($done) { $h.ExitCode } else { 'still running' }) (expected 12)" | Out-File pro/uitest/BROKERTEST.txt -Append
+          $srv.Dispose()
+          "process exit code: $code" | Out-File pro/uitest/BROKERTEST.txt -Append
+          if ($code -ne 0 -or -not $foreign) { exit 1 }
+      - name: PRO real update test (old versions installed on this disposable machine, then really updated)
+        shell: pwsh
+        run: |
+          # Prepare: install the previous version of two small packages, so there is something real to update.
+          $pool = 'jqlang.jq', 'BurntSushi.ripgrep.MSVC', 'sharkdp.fd', 'junegunn.fzf', 'sharkdp.bat', '7zip.7zip', 'WinMerge.WinMerge'
+          $ready = @(); $prep = @()
+          foreach ($id in $pool) {
+            if ($ready.Count -ge 2) { break }
+            $versions = @(winget show --id $id --exact --source winget --versions --accept-source-agreements --disable-interactivity | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^\d[\w\.\-\+]*$' })
+            if ($versions.Count -lt 2) { $prep += "prepare ${id}: fewer than two versions listed"; continue }
+            $old = $versions[1]
+            winget install --id $id --exact --source winget --version $old --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Out-Null
+            $prep += "prepare ${id}: installed previous version $old (newest is $($versions[0])), winget exit $LASTEXITCODE"
+            if ($LASTEXITCODE -eq 0) { $ready += $id }
+          }
+          $prep | Out-File pro/uitest/OPTEST-prepare.txt
+          if ($ready.Count -lt 2) { 'result=FAILED could not prepare two packages' | Out-File pro/uitest/OPTEST-prepare.txt -Append; exit 1 }
+          $bad = 0
+          foreach ($run in @(@($ready[0], 'direct'), @($ready[1], 'broker'))) {
+            $a = @('--optest', "$pwd\pro\uitest", '--package', $run[0]); if ($run[1] -eq 'broker') { $a += '--via-broker' }
+            $p = Start-Process -FilePath out\MCPCCarePro.exe -ArgumentList $a -PassThru
+            if (-not $p.WaitForExit(1200000)) { $p.Kill(); "result=TIMEOUT" | Out-File "pro/uitest/OPTEST-$($run[1]).txt"; $bad++; continue }
+            # what WinGet itself says afterwards, independent of the program
+            $after = (winget list --id $run[0] --exact --source winget --accept-source-agreements --disable-interactivity | Select-Object -Last 1)
+            "process exit code: $($p.ExitCode)", "winget list afterwards: $after" | Out-File "pro/uitest/OPTEST-$($run[1]).txt" -Append
+            if ($p.ExitCode -ne 0) { $bad++ }
+          }
+          if ($bad -ne 0) { exit 1 }
+          exit 0
       - name: PRO release packages (portable, installer, source)
         shell: pwsh
         env:
@@ -120,7 +173,7 @@ jobs:
           if ($smoke.WaitForExit(180000)) {
             $n = @(Get-ChildItem smoke -Filter *.png -ErrorAction SilentlyContinue).Count
             $log += "portable self-contained exe smoke test: exit $($smoke.ExitCode), screenshots $n"
-            if ($smoke.ExitCode -ne 0 -or $n -ne 12) { $bad++ }
+            if ($smoke.ExitCode -ne 0 -or $n -ne 13) { $bad++ }
           } else { $smoke.Kill(); $log += 'portable smoke test: TIMEOUT'; $bad++ }
           # Installer test: silent per-user install, run the installed program, silent uninstall.
           $setup = Get-ChildItem rel -Filter *setup*.exe | Select-Object -First 1
@@ -137,7 +190,7 @@ jobs:
                 if ($rp.WaitForExit(180000)) {
                   $n2 = @(Get-ChildItem smoke2 -Filter *.png -ErrorAction SilentlyContinue).Count
                   $log += "installed program run: exit $($rp.ExitCode), screenshots $n2"
-                  if ($rp.ExitCode -ne 0 -or $n2 -ne 12) { $bad++ }
+                  if ($rp.ExitCode -ne 0 -or $n2 -ne 13) { $bad++ }
                 } else { $rp.Kill(); $log += 'installed program run: TIMEOUT'; $bad++ }
                 $up = Start-Process -FilePath "$inst\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru
                 if ($up.WaitForExit(180000)) {

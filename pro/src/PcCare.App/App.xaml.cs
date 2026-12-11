@@ -12,8 +12,22 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var args = e.Args;
+        // Helper modes: no window, no settings, exit code only.
+        if (args.Length >= 3 && args[0] == "--broker")
+        {
+            Environment.Exit(BrokerWorker.Run(args[1], args[2], BuildInfo.InformationalVersion, Environment.ProcessPath ?? ""));
+            return;
+        }
+        if (args.Length >= 3 && args[0] == "--worker" && args[1] == "analysis")
+        {
+            string? W(string name) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+            Loc.Lang = W("--lang") == "tr" ? "tr" : "en";
+            var skip = (W("--skip") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+            Environment.Exit(AnalysisWorker.RunChild(args[2], skip, W("--test-hang")));
+            return;
+        }
         string? Arg(string name) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
-        bool testMode = args.Any(a => a is "--screenshot" or "--uitest" or "--stress");
+        bool testMode = args.Any(a => a is "--screenshot" or "--uitest" or "--stress" or "--optest" or "--brokertest" or "--isotest" or "--soak");
         if (testMode) Theme.Persist = false;   // automated runs never read or change a user's settings
         else Theme.Load();
         if (Arg("--lang") is string lang) Loc.Lang = lang == "tr" ? "tr" : "en";
@@ -22,10 +36,16 @@ public partial class App : Application
         if (Arg("--screenshot") is string shotDir) { await ScreenshotsAsync(shotDir, args.Contains("--quick")); return; }
         if (Arg("--uitest") is string uiDir) { await SelfTest.ButtonsAsync(this, uiDir); return; }
         if (Arg("--stress") is string stressDir) { await SelfTest.StressAsync(this, stressDir); return; }
+        if (Arg("--soak") is string soakDir) { await SelfTest.SoakAsync(this, soakDir, double.TryParse(Arg("--minutes"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var m) ? m : 30); return; }
+        if (Arg("--optest") is string opDir) { await SystemTests.OperationAsync(this, opDir, Arg("--package") ?? "", args.Contains("--via-broker")); return; }
+        if (Arg("--brokertest") is string brDir) { await SystemTests.BrokerAsync(this, brDir); return; }
+        if (Arg("--isotest") is string isoDir) { await SystemTests.IsolationAsync(this, isoDir); return; }
         var w = new MainWindow();
         MainWindow = w;
         w.Show();
         _ = w.State.AnalyseAsync();
+        // If the program was closed in the middle of an operation last time: mark it and check the real state. Nothing is re-run.
+        _ = Task.Run(Services.RecoverInterrupted);
     }
 
     /// <summary>Test mode used by CI: opens every page, waits for its real data and renders it to a PNG.
@@ -39,6 +59,7 @@ public partial class App : Application
             Directory.CreateDirectory(dir);
             DispatcherUnhandledException += (_, ev) => { File.WriteAllText(Path.Combine(dir, "error.txt"), ev.Exception.ToString()); ev.Handled = true; Shutdown(2); };
             Dialogs.Confirm = (_, _) => true;   // CI machine: the WinGet agreement is accepted for the test, and logged below
+            Services.HistoryPath = Path.Combine(dir, "history-screenshots.jsonl");
             var w = new MainWindow { Width = 1366, Height = 768, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
             MainWindow = w;
             w.Show();

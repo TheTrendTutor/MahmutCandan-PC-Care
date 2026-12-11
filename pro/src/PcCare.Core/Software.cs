@@ -109,8 +109,8 @@ public static class UpdateScanner
         var res = new TableResult();
         res.Sources.Add(Winget(res, RunWinget(acceptWingetAgreements), acceptWingetAgreements));
         res.Sources.Add(WindowsUpdateWithTimeout(res));
-        var pending = Inventory.PendingReboot();
-        res.Notes.Add((pending == false ? "[OK] " : "[?] ") + Loc.T("l.pendingReboot") + ": " + Loc.YesNo(pending));
+        var need = Inventory.Classify(Inventory.ReadRebootIndicators());
+        res.Notes.Add((need is Inventory.RebootNeed.None or Inventory.RebootNeed.FileOperationsOnly ? "[OK] " : "[?] ") + Loc.T("l.pendingReboot") + ": " + Inventory.RebootText(need));
         res.Notes.Add(Loc.T("upd.note"));
         res.Status = TableResult.Combine(res.Sources);
         return res;

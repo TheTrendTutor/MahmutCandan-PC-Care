@@ -49,6 +49,8 @@ internal static class Theme
     public static bool? WingetConsent { get; set; }
     /// <summary>Switched off in the automated test modes so tests never change a user's settings.</summary>
     public static bool Persist { get; set; } = true;
+    /// <summary>Packages the user never wants offered for update ("source|id").</summary>
+    public static HashSet<string> Excluded { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     static string SettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MahmutCandan PC Care PRO", "settings.json");
 
@@ -60,6 +62,8 @@ internal static class Theme
             using var doc = JsonDocument.Parse(File.ReadAllText(SettingsPath));
             if (doc.RootElement.TryGetProperty("theme", out var t) && t.GetString() is ("dark" or "light" or "system")) Mode = t.GetString()!;
             if (doc.RootElement.TryGetProperty("lang", out var l) && l.GetString() is ("tr" or "en")) Loc.Lang = l.GetString()!;
+            if (doc.RootElement.TryGetProperty("excluded", out var ex) && ex.ValueKind == JsonValueKind.Array)
+                foreach (var e in ex.EnumerateArray()) if (e.GetString() is { Length: > 0 and < 200 } id) Excluded.Add(id);
             if (doc.RootElement.TryGetProperty("wingetConsent", out var w) && w.ValueKind is (JsonValueKind.True or JsonValueKind.False)) WingetConsent = w.GetBoolean();
         }
         catch { /* a damaged settings file means defaults, never a crash */ }
@@ -75,7 +79,7 @@ internal static class Theme
             var dir = Path.GetDirectoryName(SettingsPath)!;
             Directory.CreateDirectory(dir);
             var tmp = SettingsPath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(new { theme = Mode, lang = Loc.Lang, wingetConsent = WingetConsent }));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new { theme = Mode, lang = Loc.Lang, wingetConsent = WingetConsent, excluded = Excluded.OrderBy(x => x).ToArray() }));
             File.Move(tmp, SettingsPath, overwrite: true);
             return null;
         }

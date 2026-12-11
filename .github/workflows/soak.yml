@@ -1,0 +1,45 @@
+name: soak
+on:
+  push:
+    branches: ['dev/**']
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'How long to run (30, 120 or 480)'
+        default: '30'
+permissions:
+  contents: write
+concurrency:
+  group: soak-${{ github.ref }}
+  cancel-in-progress: true
+# Long-running resource test. Separate from the build so it never delays or blocks packages.
+jobs:
+  soak:
+    runs-on: windows-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish and run
+        shell: pwsh
+        run: |
+          $min = '${{ github.event.inputs.minutes }}'; if (-not $min) { $min = '30' }
+          dotnet publish pro/src/PcCare.App/PcCare.App.csproj -c Release -r win-x64 --self-contained false -o out -nologo "-p:SourceRevisionId=$env:GITHUB_SHA" | Select-Object -Last 1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Remove-Item pro/soak -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory pro/soak -Force | Out-Null
+          $p = Start-Process -FilePath out\MCPCCarePro.exe -ArgumentList '--lang','tr','--soak',"$pwd\pro\soak",'--minutes',$min -PassThru
+          if (-not $p.WaitForExit(([int]$min + 20) * 60000)) { $p.Kill(); 'result=TIMEOUT' | Out-File pro/soak/SOAK.txt; exit 1 }
+          "process exit code: $($p.ExitCode)  commit $env:GITHUB_SHA  requested minutes $min" | Out-File pro/soak/SOAK.txt -Append
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - name: Publish results to the branch
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "pc-care-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A -f pro/soak || true
+          git commit -m "ci: soak results [skip ci]" || true
+          for i in 1 2 3; do git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push && break; sleep 20; done

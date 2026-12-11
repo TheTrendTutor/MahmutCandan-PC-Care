@@ -183,6 +183,7 @@ internal sealed class DashboardPage : UserControl, IDisposable
             _status.Text = h.InsufficientData ? Loc.T("home.insufficient") : h.Overall is null ? Loc.T("unknown") : h.Overall >= 85 ? Loc.T("home.good") : h.Overall >= 65 ? Loc.T("home.mid") : Loc.T("home.bad");
             _status.Foreground = Ui.B(Ui.ScoreBrush(h.Overall));
             _meta.Text = $"{Loc.T("home.last")}: {_state.AnalysedAt:yyyy-MM-dd HH:mm}  ·  {Loc.T("home.coverage")}: {h.Measured} / {h.Total}" + (h.CappedByCritical ? "\n" + Loc.T("home.capped") : "");
+            if (_state.Skipped.Count > 0) _meta.Text += $"\n{Loc.T("home.skipped")}: {string.Join(", ", _state.Skipped)}";
         }
 
         if (_state.LastError is not null && !_state.Busy) { _status.Text = _state.LastError; _status.Foreground = Ui.B("Red"); }
@@ -525,7 +526,8 @@ internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
         dock.Children.Add(Ui.Scroll(_rows));
         Content = dock;
         if (!autoLoad) _stamp.Text = Loc.T("ui.notScanned");
-        Loaded += async (_, _) => { if (autoLoad && _data is null) await LoadAsync(); };
+        // The history changes while the program runs, so that page is read again whenever it is opened.
+        Loaded += async (_, _) => { if (autoLoad && (_data is null || titleKey == "nav.history")) await LoadAsync(); };
     }
 
     Grid Row(string[] cells, bool header, bool alt)
@@ -602,7 +604,7 @@ internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
 
     void SaveCsv()
     {
-        if (_data is null || _data.Rows.Count == 0) return;
+        if (_data is null || _data.Rows.Count == 0) { _stamp.Text = Loc.T("ui.noRows"); _stamp.Foreground = Ui.B("Warn"); return; }   // say so instead of doing nothing
         var path = Dialogs.SaveFile($"PC-Care-PRO-{DateTime.Now:yyyyMMdd-HHmm}.csv", "CSV (*.csv)|*.csv");
         if (path is null) return;
         try { File.WriteAllText(path, Exporter.TableToCsv(_columns.Select(c => Loc.T(c)), _data.Rows), new UTF8Encoding(true)); _stamp.Text = $"{Loc.T("pc.saved")}: {path}"; }

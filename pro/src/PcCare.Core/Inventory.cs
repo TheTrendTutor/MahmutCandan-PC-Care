@@ -7,13 +7,20 @@ public static class Inventory
 {
     const string Cim = @"root\cimv2";
 
-    public static Snapshot Collect(CancellationToken ct = default)
+    public static readonly string[] StepNames = { "computer", "board", "cpu", "gpu", "ram", "storage", "display", "network", "battery", "os", "security" };
+
+    /// <param name="onStep">Told the name of each section just before it is read (the isolated worker reports it to its parent).</param>
+    /// <param name="skip">Sections to leave out, e.g. because their provider hung repeatedly.</param>
+    public static Snapshot Collect(CancellationToken ct = default, Action<string>? onStep = null, ISet<string>? skip = null)
     {
         var snap = new Snapshot();
         var steps = new Action<Snapshot>[] { Computer, Board, Cpu, Gpu, Ram, Storage, Display, Network, Battery, Os, Security };
-        foreach (var step in steps)
+        for (int i = 0; i < steps.Length; i++)
         {
             ct.ThrowIfCancellationRequested();   // between sections, so a cancelled or timed-out analysis stops promptly
+            if (skip is not null && skip.Contains(StepNames[i])) continue;
+            onStep?.Invoke(StepNames[i]);
+            var step = steps[i];
             Safe(() => step(snap));
         }
         return snap;
@@ -302,23 +309,50 @@ public static class Inventory
         PcCare.Core.Battery.AddItems(sec, bat);
     }
 
-    /// <summary>True/false when the registry could be read, null when it could not (never "false" on error).
-    /// Indicators: component servicing, Windows Update, and the update-installer flag. PendingFileRenameOperations is
-    /// deliberately not used: ordinary program updates set it constantly, so it would report a restart almost always.</summary>
-    public static bool? PendingReboot()
+    /// <summary>Why Windows may want a restart. Each indicator is true/false, or null when it could not be read.
+    /// Nothing here is ever changed or deleted; the registry is only read.</summary>
+    public sealed record RebootIndicators(bool? WindowsUpdate, bool? Servicing, bool? Installer, bool? FileOperations);
+
+    public enum RebootNeed { WindowsUpdate, Installation, FileOperationsOnly, None, Unknown }
+
+    /// <summary>One answer from the indicators. Pending file operations alone are not a restart requirement:
+    /// ordinary program updates leave them behind all the time.</summary>
+    public static RebootNeed Classify(RebootIndicators r)
     {
+        if (r.WindowsUpdate == true || r.Servicing == true) return RebootNeed.WindowsUpdate;
+        if (r.Installer == true) return RebootNeed.Installation;
+        if (r.WindowsUpdate is null && r.Servicing is null && r.Installer is null) return RebootNeed.Unknown;
+        if (r.FileOperations == true) return RebootNeed.FileOperationsOnly;
+        return RebootNeed.None;
+    }
+
+    public static string RebootText(RebootNeed n) => Loc.T("reboot." + n);
+
+    public static RebootIndicators ReadRebootIndicators()
+    {
+        static bool? Exists(string path) { try { using var probe = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion"); if (probe is null) return null; using var k = Registry.LocalMachine.OpenSubKey(path); return k is not null; } catch { return null; } }
+        bool? installer = null, files = null;
+        try { using var c = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Updates"); installer = c?.GetValue("UpdateExeVolatile") is object v && Convert.ToInt32(v) != 0; } catch { }
         try
         {
-            using var a = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending");
-            using var b = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired");
-            using var c = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Updates");
-            bool volatileFlag = c?.GetValue("UpdateExeVolatile") is object v && Convert.ToInt32(v) != 0;
-            using var probe = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion");
-            if (probe is null) return null;   // the hive itself is unreadable: no basis for an answer
-            return a is not null || b is not null || volatileFlag;
+            using var sm = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager");
+            if (sm is not null) files = sm.GetValue("PendingFileRenameOperations") is string[] { Length: > 0 } list && list.Any(x => !string.IsNullOrWhiteSpace(x));
         }
-        catch { return null; }
+        catch { }
+        return new RebootIndicators(
+            Exists(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired"),
+            Exists(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending"),
+            installer, files);
     }
+
+    /// <summary>True when Windows Update, servicing or an installer asks for a restart; false when none does;
+    /// null when that could not be determined. Pending file operations alone do not count.</summary>
+    public static bool? PendingReboot() => Classify(ReadRebootIndicators()) switch
+    {
+        RebootNeed.WindowsUpdate or RebootNeed.Installation => true,
+        RebootNeed.Unknown => null,
+        _ => false
+    };
 
     static void Os(Snapshot s)
     {
@@ -335,7 +369,7 @@ public static class Inventory
         var boot = os?.Date("LastBootUpTime");
         sec.Add(Loc.T("l.boot"), Fmt.DateTimeText(boot));
         if (boot is not null) { var up = DateTime.Now - boot.Value; sec.Add(Loc.T("l.uptime"), $"{(int)up.TotalDays} {Loc.T("d.days")} {up.Hours} {Loc.T("d.hours")}"); }
-        sec.Add(Loc.T("l.pendingReboot"), Loc.YesNo(PendingReboot()));
+        sec.Add(Loc.T("l.pendingReboot"), RebootText(Classify(ReadRebootIndicators())));
     }
 
     static void Security(Snapshot s)

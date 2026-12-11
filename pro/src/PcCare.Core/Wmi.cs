@@ -13,8 +13,31 @@ public static class Wmi
 
     public static List<Dictionary<string, object?>>? Query(string ns, string cls, string? where = null) => Query(ns, cls, where, out _);
 
+    /// <summary>At most this many queries talk to WMI at the same time; the rest wait their turn (or give up as Timeout).</summary>
+    public const int MaxConcurrentQueries = 3;
+    static readonly SemaphoreSlim Slots = new(MaxConcurrentQueries, MaxConcurrentQueries);
+    /// <summary>Test double: when set, answers queries instead of WMI (used to imitate slow, hanging or failing providers).</summary>
+    public static Func<string, string, (List<Dictionary<string, object?>>? rows, WmiStatus status)>? TestProvider { get; set; }
+    static int _running, _peak;
+    /// <summary>Highest number of queries that ran at the same moment (for the concurrency test).</summary>
+    public static int PeakConcurrency => _peak;
+    public static void ResetPeak() => _peak = 0;
+
     public static List<Dictionary<string, object?>>? Query(string ns, string cls, string? where, out WmiStatus status, int timeoutSeconds = DefaultTimeoutSeconds)
     {
+        if (!Slots.Wait(TimeSpan.FromSeconds(timeoutSeconds * 2))) { status = WmiStatus.Timeout; return null; }
+        try
+        {
+            int now = Interlocked.Increment(ref _running);
+            int seen; while (now > (seen = _peak) && Interlocked.CompareExchange(ref _peak, now, seen) != seen) { }
+            return QueryCore(ns, cls, where, out status, timeoutSeconds);
+        }
+        finally { Interlocked.Decrement(ref _running); Slots.Release(); }
+    }
+
+    static List<Dictionary<string, object?>>? QueryCore(string ns, string cls, string? where, out WmiStatus status, int timeoutSeconds)
+    {
+        if (TestProvider is { } fake) { var (rows, st) = fake(ns, cls); status = st; return rows; }
         try
         {
             var list = new List<Dictionary<string, object?>>();

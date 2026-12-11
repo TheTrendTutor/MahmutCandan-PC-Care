@@ -9,9 +9,9 @@ public enum InfoState { Known, Unknown, AccessDenied, NotSupported }
 /// <summary>One line of an inventory or status card.</summary>
 public sealed record InfoItem(string Label, string? Value, bool Sensitive = false, InfoState State = InfoState.Known)
 {
-    public bool IsKnown => Value is not null;
+    [System.Text.Json.Serialization.JsonIgnore] public bool IsKnown => Value is not null;
     /// <summary>Text to show: the value, or the reason it is missing.</summary>
-    public string Display => Value ?? State switch
+    [System.Text.Json.Serialization.JsonIgnore] public string Display => Value ?? State switch
     {
         InfoState.AccessDenied => Loc.T("state.denied"),
         InfoState.NotSupported => Loc.T("notSupported"),

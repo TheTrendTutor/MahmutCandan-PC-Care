@@ -180,9 +180,13 @@ public static class HealthCollector
         return (null, null, null);   // cannot be verified
     }
 
-    public static HealthInputs Collect()
+    public static readonly string[] StepNames = { "h.protection", "h.firewall", "h.secureboot", "h.disks", "h.volumes", "h.battery", "h.events", "h.reboot", "h.os", "h.startup" };
+
+    public static HealthInputs Collect(Action<string>? onStep = null, ISet<string>? skip = null)
     {
         var h = new HealthInputs();
+        int n = 0;
+        void Try(Action a) { var name = StepNames[n++]; if (skip is not null && skip.Contains(name)) return; onStep?.Invoke(name); try { a(); } catch { } }
         Try(() =>
         {
             var d = Wmi.Query(@"root\Microsoft\Windows\Defender", "MSFT_MpComputerStatus")?.FirstOrDefault();
@@ -241,7 +245,6 @@ public static class HealthCollector
         return h;
     }
 
-    static void Try(Action a) { try { a(); } catch { } }
 
     /// <summary>Kernel-Power 41 = the system restarted without a clean shutdown. Null when the log cannot be read.</summary>
     public static int? CountKernelPower41(int days)

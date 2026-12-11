@@ -73,7 +73,7 @@ public static class Modules
         var stab = new InfoSection("stability", Loc.T("score.stability"));
         var n = HealthCollector.CountKernelPower41(14);
         stab.Add(Loc.T("l.shutdowns"), n?.ToString());
-        stab.Add(Loc.T("l.pendingReboot"), Loc.YesNo(Inventory.PendingReboot()));
+        stab.Add(Loc.T("l.pendingReboot"), Inventory.RebootText(Inventory.Classify(Inventory.ReadRebootIndicators())));
         stab.Add(Loc.T("l.note"), Loc.T("sec.kpNote"));
         return new List<InfoSection> { sec, stab };
     }

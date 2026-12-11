@@ -41,6 +41,7 @@ public partial class MainWindow : Window
         ["box"] = "M3 7 L12 2 L21 7 V17 L12 22 L3 17 Z M3 7 L12 12 L21 7 M12 12 V22",
         ["wifi"] = "M2 9 C8 3 16 3 22 9 M5 13 C9 9 15 9 19 13 M9 17 C11 15 13 15 15 17 M12 20 H12.5",
         ["info"] = "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M12 11 V17 M12 7 V8",
+        ["clock"] = "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 M12 7 V12 L15 14",
         ["chip"] = "M5 5 H19 V19 H5 Z M9 9 H15 V15 H9 Z",
     };
 
@@ -51,7 +52,7 @@ public partial class MainWindow : Window
         {
             new("home", "g.general", "home", () => new DashboardPage(State, NavigateKey)),
             new("pc", "g.general", "cpu", () => new ComputerPage(State)),
-            new("updates", "g.updates", "update", () => new TablePage("nav.updates", "sub.updates", UpdateScanner.Columns, new[] { 2.8, 1.0, 1.1, 1.1, 1.4, 1.0, 0.8, 0.9 }, () => UpdateScanner.Scan(Theme.WingetConsent == true), autoLoad: false, prepare: AskWingetAgreement)),
+            new("updates", "g.updates", "update", () => new UpdatePage(NavigateKey, AskWingetAgreement)),
             new("drivers", "g.updates", "chip", () => new TablePage("nav.drivers", "sub.drivers", DriverInventory.Columns, new[] { 2.6, 1.1, 1.4, 1.3, 1.1, 0.7, 1.0 }, DriverInventory.Scan, autoLoad: true)),
             new("software", "g.updates", "box", () => new TablePage("nav.software", "sub.software", InstalledPrograms.Columns, new[] { 3.0, 1.2, 1.8, 0.9, 0.8, 1.0, 0.7 }, InstalledPrograms.Scan, autoLoad: true)),
             new("live", "g.hardware", "activity", () => new LivePage()),
@@ -60,6 +61,7 @@ public partial class MainWindow : Window
             new("network", "g.hardware", "wifi", () => new SectionsPage("nav.network", "sub.network", Modules.NetworkSections)),
             new("security", "g.control", "shield", () => new SectionsPage("nav.security", "sub.security", Modules.SecuritySections)),
             new("tools", "g.control", "tools", () => new ToolsPage()),
+            new("history", "g.manage", "clock", () => new TablePage("nav.history", "sub.history", HistoryView.Columns, new[] { 1.2, 1.3, 1.8, 0.9, 0.9, 1.1, 0.7, 2.6 }, () => HistoryView.Build(Services.History), autoLoad: true)),
             new("about", "g.manage", "info", () => new AboutPage()),
         };
         BuildNav();

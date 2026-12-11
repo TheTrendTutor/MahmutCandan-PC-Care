@@ -56,7 +56,7 @@ internal static class SelfTest
     public static async Task ButtonsAsync(App app, string dir)
     {
         var log = new List<string>();
-        int pressed = 0, failed = 0;
+        int pressed = 0, failed = 0, rowUpdatePresses = 0;
         string? crash = null;
         try
         {
@@ -68,6 +68,13 @@ internal static class SelfTest
             Dialogs.Launch = t => launched.Add(t.Name);
             Dialogs.SetClipboard = text => { if (text.Length > 0) clips++; };
             Dialogs.Confirm = (_, _) => { confirms++; return true; };
+            // The update buttons run the real engine (plan, journal, verification) against a simulated installer.
+            // Real installations are tested separately by the operation test on a disposable machine.
+            var fake = new FakeWinget();
+            Services.HistoryPath = Path.Combine(dir, "history-uitest.jsonl");
+            try { File.Delete(Services.HistoryPath); } catch { }
+            Services.DirectOverride = () => fake; Services.ElevatedOverride = () => fake; Services.StateOverride = fake;
+            Services.UseBrokerOverride = false; Services.RescanAfterRun = false; Services.Reset();
 
             var w = new MainWindow { Width = 1366, Height = 768, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
             app.MainWindow = w;
@@ -79,6 +86,8 @@ internal static class SelfTest
             {
                 w.Navigate(i);
                 if (!await Settle(w)) { failed++; log.Add($"{w.PageKey(i),-9} PAGE-TIMEOUT"); continue; }
+                // pages that only load on request are loaded first, so their row buttons exist and get pressed too
+                if (w.CurrentPage is ILoadable { VisibleCount: 0 } lazy) { await lazy.LoadAsync(); await Settle(w); }
                 var page = (DependencyObject)w.CurrentPage!;
                 int count = Descendants<ButtonBase>(page).Count(b => b is Button && b.IsVisible);
                 // CheckBoxes: toggle twice and require the page to survive.
@@ -97,7 +106,8 @@ internal static class SelfTest
                     var b = buttons[n];
                     string label = Label(b);
                     if (!b.IsEnabled) { log.Add($"{w.PageKey(i),-9} SKIP   [{label}] disabled"); continue; }
-                    string before = TextOf(w); int f0 = files.Count, l0 = launched.Count, c0 = clips, q0 = confirms; var a0 = w.State.AnalysedAt; int cur0 = i; var load0 = (page as ILoadable)?.Pending;
+                    string before = TextOf(w); int f0 = files.Count, l0 = launched.Count, c0 = clips, q0 = confirms; var a0 = w.State.AnalysedAt; int cur0 = i; var load0 = (page as ILoadable)?.Pending; int up0 = fake.Upgrades;
+                    if (label == Loc.T("uc.update")) rowUpdatePresses++;
                     crash = null;
                     if (UIElementAutomationPeer.CreatePeerForElement(b)?.GetPattern(PatternInterface.Invoke) is not IInvokeProvider invoke)
                     { failed++; log.Add($"{w.PageKey(i),-9} FAIL   [{label}] has no Invoke pattern (not reachable for assistive tools)"); continue; }
@@ -110,6 +120,7 @@ internal static class SelfTest
                     if (clips > c0) effects.Add("clipboard");
                     if (confirms > q0) effects.Add("asked for consent");
                     if (w.State.AnalysedAt != a0) effects.Add("analysis ran");
+                    if (fake.Upgrades > up0) effects.Add($"engine ran {fake.Upgrades - up0} update(s) on the simulated installer");
                     if (!ReferenceEquals(w.CurrentPage, page)) effects.Add("navigated to " + CurrentKey(w));
                     if (page is ILoadable lp && !ReferenceEquals(lp.Pending, load0)) effects.Add($"reloaded, {lp.VisibleCount} items shown");
                     if (effects.Count == 0 && TextOf(w) != before) effects.Add("screen changed");
@@ -158,7 +169,10 @@ internal static class SelfTest
             log.Add($"keyboard  {(unnamed == 0 ? "OK    " : "FAIL  ")} {total} buttons checked, {unnamed} not focusable or unnamed (static check; real Tab-key walking is NOT tested)");
 
             log.Insert(0, $"result={(failed == 0 ? "OK" : "FAILED")} version={BuildInfo.InformationalVersion} pressed={pressed} failed={failed} exports={files.Count} toolLaunches={launched.Count} clipboard={clips} consentPrompts={confirms}");
-            log.Insert(1, "method=in-process UI Automation Invoke on the real window; file dialog, message box, clipboard and tool launch are replaced by test stand-ins");
+            log.Insert(1, "method=in-process UI Automation Invoke on the real window; file dialog, message box, clipboard, tool launch and the package installer are replaced by test stand-ins");
+            var recorded = new HistoryStore(Services.HistoryPath).Load();
+            log.Insert(2, $"update buttons: simulated installs={fake.Upgrades}, journal records={recorded.Count}, succeeded={recorded.Count(o => o.State == OpState.Succeeded)}, not terminal={recorded.Count(o => !o.IsTerminal)}");
+            if ((rowUpdatePresses > 0 && fake.Upgrades == 0) || recorded.Count(o => !o.IsTerminal) > 0) { failed++; log.Insert(3, "FAIL: update buttons did not reach the engine or left unfinished records"); }
             foreach (var f in files) { try { File.Delete(f); } catch { } }
             File.WriteAllLines(Path.Combine(dir, "UITEST.txt"), log);
             app.Shutdown(failed == 0 ? 0 : 3);
@@ -174,6 +188,83 @@ internal static class SelfTest
     {
         for (int i = 0; i < w.PageCount; i++) { if (ReferenceEquals(w.CurrentPage, w.PageAt(i))) return w.PageKey(i); }
         return "?";
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern int GetGuiResources(IntPtr process, int flags);
+
+    /// <summary>Everything that can leak, measured separately.</summary>
+    internal sealed record Res(double PrivateMb, double WorkingSetMb, double HeapMb, int Handles, int Gdi, int User, int Threads, int Visuals, int Listeners, int LivePages)
+    {
+        public const string Header = "private_mb,working_set_mb,managed_heap_mb,handles,gdi,user,threads,visuals,listeners,live_pages";
+        public string Csv => FormattableString.Invariant($"{PrivateMb:0.0},{WorkingSetMb:0.0},{HeapMb:0.0},{Handles},{Gdi},{User},{Threads},{Visuals},{Listeners},{LivePages}");
+    }
+
+    internal static Res Sample(MainWindow w)
+    {
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true); GC.WaitForPendingFinalizers(); GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true);
+        using var p = System.Diagnostics.Process.GetCurrentProcess();
+        return new Res(p.PrivateMemorySize64 / 1048576.0, p.WorkingSet64 / 1048576.0, GC.GetGCMemoryInfo(GCKind.FullBlocking).HeapSizeBytes / 1048576.0,
+            p.HandleCount, GetGuiResources(p.Handle, 0), GetGuiResources(p.Handle, 1), p.Threads.Count, Descendants<Visual>(w).Count(), w.State.SubscriberCount, w.LivePageObjects);
+    }
+
+    /// <summary>Long-running use: keeps navigating, switching theme and language, and samples every resource every 30 seconds.
+    /// After a warm-up the last quarter is compared with the second quarter; steady growth fails the test.</summary>
+    public static async Task SoakAsync(App app, string dir, double minutes)
+    {
+        var rows = new List<(double min, Res r)>();
+        try
+        {
+            Directory.CreateDirectory(dir);
+            string? crash = null;
+            app.DispatcherUnhandledException += (_, ev) => { crash ??= ev.Exception.ToString(); ev.Handled = true; };
+            Dialogs.Confirm = (_, _) => false;
+            Services.HistoryPath = Path.Combine(dir, "history-soak.jsonl");
+            var w = new MainWindow { Width = 1366, Height = 768, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+            app.MainWindow = w; w.Show();
+            await w.State.AnalyseAsync();
+            var sw = System.Diagnostics.Stopwatch.StartNew(); double nextSample = 0; long iter = 0;
+            while (sw.Elapsed.TotalMinutes < minutes)
+            {
+                iter++;
+                w.Navigate((int)(iter * 7 % w.PageCount)); await Idle();
+                if (iter % 40 == 0) { w.SwitchTheme(); await Idle(); }
+                if (iter % 400 == 0) { w.SwitchLanguage(); await Idle(); }
+                await Task.Delay(50);
+                if (sw.Elapsed.TotalSeconds >= nextSample) { rows.Add((sw.Elapsed.TotalMinutes, Sample(w))); nextSample += 30; }
+            }
+            for (int i = 0; i < 600 && w.State.Busy; i++) await Task.Delay(100);
+            await Task.Delay(3000);
+            rows.Add((sw.Elapsed.TotalMinutes, Sample(w)));
+            File.WriteAllLines(Path.Combine(dir, "SOAK.csv"), new[] { "minute," + Res.Header }.Concat(rows.Select(x => FormattableString.Invariant($"{x.min:0.0},") + x.r.Csv)));
+
+            // warm-up = first quarter; compare the median of the 2nd quarter with the median of the 4th
+            static double Med(IEnumerable<double> v) { var a = v.OrderBy(x => x).ToArray(); return a.Length == 0 ? 0 : a[a.Length / 2]; }
+            int n = rows.Count; var q2 = rows.Skip(n / 4).Take(Math.Max(1, n / 4)).ToList(); var q4 = rows.Skip(3 * n / 4).ToList();
+            double span = Math.Max(0.01, (Med(q4.Select(x => x.min)) - Med(q2.Select(x => x.min))) / 60.0);   // hours between the two windows
+            (string name, double perHour, double limit) Rate(string name, Func<Res, double> f, double limit) => (name, (Med(q4.Select(x => f(x.r))) - Med(q2.Select(x => f(x.r)))) / span, limit);
+            var rates = new[]
+            {
+                Rate("private MB", r => r.PrivateMb, 120), Rate("managed heap MB", r => r.HeapMb, 40), Rate("handles", r => r.Handles, 600),
+                Rate("GDI objects", r => r.Gdi, 200), Rate("USER objects", r => r.User, 200), Rate("threads", r => r.Threads, 40),
+                Rate("listeners", r => r.Listeners, 1), Rate("live pages", r => r.LivePages, 6)
+            };
+            bool ok = crash is null && n >= 8 && rates.All(x => x.perHour <= x.limit);
+            var log = new List<string>
+            {
+                $"result={(ok ? "OK" : "FAILED")} version={BuildInfo.InformationalVersion} minutes={sw.Elapsed.TotalMinutes:0.0} iterations={iter} samples={n} pagesCreated={w.PagesCreated}",
+                "method: growth per hour = (median of last quarter - median of second quarter) / time between them; first quarter is warm-up",
+                "first sample: " + rows[0].r.Csv, "last sample:  " + rows[^1].r.Csv, "columns:      " + Res.Header
+            };
+            log.AddRange(rates.Select(x => FormattableString.Invariant($"{x.name,-16} growth/hour={x.perHour,9:0.0}  limit={x.limit,6:0}  {(x.perHour <= x.limit ? "ok" : "OVER LIMIT")}")));
+            log.Add("unhandled exception: " + (crash?.Split('\n')[0] ?? "none"));
+            File.WriteAllLines(Path.Combine(dir, "SOAK.txt"), log);
+            app.Shutdown(ok ? 0 : 3);
+        }
+        catch (Exception ex)
+        {
+            try { File.WriteAllText(Path.Combine(dir, "SOAK.txt"), "result=CRASHED\n" + ex); } catch { }
+            app.Shutdown(1);
+        }
     }
 
     /// <summary>100 theme switches, 100 language switches and 500 page changes on the real window,
@@ -197,6 +288,7 @@ internal static class SelfTest
             static long Managed() { GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true); GC.WaitForPendingFinalizers(); GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true); return GC.GetGCMemoryInfo(GCKind.FullBlocking).HeapSizeBytes; }
             static long Private() { using var p = System.Diagnostics.Process.GetCurrentProcess(); return p.PrivateMemorySize64; }
             long m0 = Managed(); long ws0 = Private(); int subs0 = w.State.SubscriberCount;
+            var res0 = Sample(w);
             var sw = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 100; i++) { w.SwitchTheme(); await Idle(); w.Navigate(i % w.PageCount); await Idle(); }
             long m1 = Managed();
@@ -218,6 +310,10 @@ internal static class SelfTest
             log.Add($"analysis listeners: before={subs0}, after={subs} (limit 2)");
             log.Add($"managed heap MB: start={m0 / 1048576.0:0.0} afterThemes={m1 / 1048576.0:0.0} afterLanguages={m2 / 1048576.0:0.0} end={m3 / 1048576.0:0.0} growth={growMb:0.0} (limit 40)");
             log.Add($"process private memory MB: start={ws0 / 1048576.0:0} end={ws3 / 1048576.0:0} growth={privGrowMb:0} (limit 150)");
+            var res1 = Sample(w);
+            log.Add("resources    " + Res.Header);
+            log.Add("  before:    " + res0.Csv);
+            log.Add("  after:     " + res1.Csv);
             log.Add($"unhandled exception: {crash?.Split('\n')[0] ?? "none"}");
             File.WriteAllLines(Path.Combine(dir, "STRESS.txt"), log);
             app.Shutdown(ok ? 0 : 3);
@@ -228,4 +324,16 @@ internal static class SelfTest
             app.Shutdown(1);
         }
     }
+}
+
+
+/// <summary>Simulated installer for the button test: "installs" instantly and then reports the new version.</summary>
+internal sealed class FakeWinget : IUpgradeExecutor, IPackageState
+{
+    readonly HashSet<string> _done = new(StringComparer.OrdinalIgnoreCase);
+    public int Upgrades { get; private set; }
+    public string Via => "direct";
+    public ToolRun Upgrade(PackageRef p, bool a, bool b, Action<string>? onLine) { lock (_done) { _done.Add(p.Id); Upgrades++; } return new ToolRun(true, false, 0, "simulated", ""); }
+    public string? InstalledVersion(PackageRef p) { lock (_done) return _done.Contains(p.Id) ? p.Version ?? "simulated-new" : "simulated-old"; }
+    public void Dispose() { }
 }
