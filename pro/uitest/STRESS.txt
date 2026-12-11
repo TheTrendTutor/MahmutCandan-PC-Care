@@ -1,0 +1,8 @@
+result=OK version=2.0.0-alpha.4+401794790d0b68e6fcfae8b12befceffeee81e39 seconds=32
+actions: 100 theme switches, 100 language switches, 500 page navigations (+200 during the switches)
+pages created=422, still alive after GC=12 (limit 18)
+analysis listeners: before=2, after=2 (limit 2)
+managed memory MB: start=5.6 afterThemes=2.6 afterLanguages=-0.5 end=7.1 growth=1.5 (limit 40)
+working set MB: start=144 end=172 (reported, not limited)
+unhandled exception: none
+process exit code: 0

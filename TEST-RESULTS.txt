@@ -1,5 +1,5 @@
 MahmutCandan PC Care - test run
-Date (UTC): 2026-12-11 10:32
+Date (UTC): 2026-12-11 10:51
 OS: Microsoft Windows Server 2025 Datacenter 10.0.26100 | PowerShell 5.1.26100.33822 | Culture en-US
 Administrator: True
 
@@ -51,9 +51,9 @@ PASS  text table available to tasks
 PASS  JobInfo runs (lines: 13, errors: 0)
         | Computer: runnervmadfh8
         | Operating system: Microsoft Windows Server 2025 Datacenter (10.0.26100)
-        | CPU: INTEL(R) XEON(R) PLATINUM 8573C
-        | RAM: 16 GB  (free: 13.3 GB)
-        | Uptime: 0d 0h 6m
+        | CPU: Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+        | RAM: 16 GB  (free: 13 GB)
+        | Uptime: 0d 0h 2m
         | Disk C:  28.8 / 149.9 GB free (19%)
         | Disk D:  147 / 150 GB free (98%)
         | Windows Defender: On
@@ -68,7 +68,7 @@ PASS  JobHealth runs (lines: 16, errors: 0)
         | [OK] Disk health: Healthy (Msft Virtual Disk)
         | [OK] Disk health: Healthy (Msft Virtual Disk)
         | [OK] Uptime (days): 0
-        | [OK] RAM usage: %17
+        | [OK] RAM usage: %19
         | [!!] Real-time protection: OFF
         | [OK] Virus definition age (days): 0
         | [OK] Firewall: On
@@ -78,13 +78,13 @@ PASS  JobHealth runs (lines: 16, errors: 0)
         | 
         | HEALTH SCORE: 80 / 100
 PASS  JobCrash runs (lines: 16, errors: 0)
-        | Last boot: 2026-12-11 10:26
+        | Last boot: 2026-12-11 10:49
         | 
         | == Unexpected shutdowns (last 14 days) ==
         |   [OK] No unexpected shutdown recorded in the last 14 days.
         | 
         | == Disk errors ==
-        |   2026-12-11 10:26  [volmgr 46]  Crash dump initialization failed!
+        |   2026-12-11 10:49  [volmgr 46]  Crash dump initialization failed!
         | 
         | == Crash dump files ==
         |   -
@@ -108,7 +108,7 @@ PASS  JobTrace runs (lines: 22, errors: 0)
         |   [OK] Nothing suspicious.
         | 
         | == Hosts file ==
-        |   [!!] 10.1.0.27 runnervmadfh8.3o351b4avsiu1jnws5bb2s1isc.jx.internal.cloudapp.net runnervmadfh8   (REDIRECT (suspicious if you did not add it))
+        |   [!!] 10.1.0.5 runnervmadfh8.kbr2suddmbwezpabiajpaqzi0b.phxx.internal.cloudapp.net runnervmadfh8   (REDIRECT (suspicious if you did not add it))
         | 
         | == Proxy setting ==
 PASS  JobHistory runs (lines: 1, errors: 0)

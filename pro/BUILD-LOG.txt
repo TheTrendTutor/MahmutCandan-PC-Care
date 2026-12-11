@@ -1,7 +1,6 @@
 11.0.100
-pro\tests\PcCare.Tests\Tests.cs(141,36): error CS0117: 'HealthInputs' does not contain a definition for 'DefenderManaged' [pro\tests\PcCare.Tests\PcCare.Tests.csproj]
-pro\tests\PcCare.Tests\Tests.cs(141,60): error CS0117: 'HealthInputs' does not contain a definition for 'RealtimeProtection' [pro\tests\PcCare.Tests\PcCare.Tests.csproj]
+Build succeeded.
     0 Warning(s)
-    2 Error(s)
-Time Elapsed 00:00:26.21
-dotnet build exit code: 1
+    0 Error(s)
+Time Elapsed 00:00:18.54
+dotnet build exit code: 0
