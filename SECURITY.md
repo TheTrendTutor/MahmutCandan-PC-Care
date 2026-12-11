@@ -9,3 +9,11 @@
 - İşlem günlüğü: `%ProgramData%\MahmutCandan PC Care\logs`.
 
 Güvenlik açığı bildirimi: GitHub deposunda "Issues".
+
+## PRO 2.0 alfa
+- Arayüz her zaman normal kullanıcı yetkisiyle çalışır (`asInvoker`). Yönetici yardımcı süreci henüz yok; bu yüzden sistemde değişiklik yapan hiçbir işlem de yok.
+- Başlatılan tek dış program `winget upgrade` (yalnızca listeleme) ve Windows araçları sayfasındaki sabit listedir.
+- Çekirdek sürücüsü yüklenmez.
+- Kendini güncelleme yoktur.
+- **İmza durumu: imzasız.** Kod imzalama sertifikası sağlanınca CI'a imzalama adımı eklenecek; o zamana kadar her paketin SHA-256 değeri `SHA256SUMS.txt` içindedir.
+- Raporlar ve panoya kopyalama varsayılan olarak seri numarası, bilgisayar adı, MAC, IP, ağ geçidi, DNS ve proxy adresini gizler.

@@ -27,3 +27,17 @@ Durumlar: **Var** (çalışıyor ve test edildi) · **Kısmi** · **Yok**. Rakip
 | 44 | Dil | TR, EN | TR, EN | |
 
 Tabloda olmayan bölümler (12, 13, 15, 17–21, 24, 28, 30, 31, 33–36, 38) hiçbir sürümde yok.
+
+## alpha.2 güncellemesi
+| § | Modül | PRO 2.0 alfa 2 |
+|---|---|---|
+| 2 | Bilgisayarım | Kısmi (+ eksik değer nedeni, GPU belleği eşleştirme) |
+| 3 | Sürücü merkezi | Kısmi: envanter, imza, sorunlu aygıt. Güncelleme/yedek/geri dönüş yok |
+| 4 | Güncelleme merkezi | Kısmi: Windows Update + WinGet listesi. Kurulum yok |
+| 5 | Program yöneticisi | Kısmi: kurulu program listesi. Kurma/kaldırma yok |
+| 6 | Pil ve enerji | Kısmi: durum, kalan süre tahmini, sağlık, döngü, güç planı |
+| 14 | Depolama | Kısmi: diskler, sağlık, birimler, BitLocker |
+| 16 | Ağ | Kısmi: bağdaştırıcılar, adresler, proxy, canlı hız |
+| 23 | Güvenlik | Kısmi: 11 durum satırı, salt okunur |
+| 40–41 | Ana ekran, menü | Kısmi: kategorili menü, ikonlar, arama, tema |
+| 44 | Uluslararası | TR/EN, koyu/açık/sistem tema, kurulum paketi, portable |

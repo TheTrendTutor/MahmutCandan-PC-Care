@@ -1,5 +1,31 @@
 # Değişiklik günlüğü
 
+## PRO 2.0.0-alpha.2 — 2026-12-11 (dev/v2.0)
+Bağımsız denetimin P0/P1 bulguları ve ilk P2 adımı. Hâlâ yalnızca salt okunur.
+
+**Dağıtım**
+- .NET gerektirmeyen tek dosya portable EXE ve kurulum paketi (kullanıcı başına kurulum, yönetici izni istemez).
+- Çözüm dosyası, kaynak ZIP, SHA-256 dökümü. İmza yok.
+
+**Sağlamlaştırma**
+- WMI sorgularına zaman sınırı.
+- Eksik değerin nedeni ayrılıyor: Bilinmiyor / Yönetici yetkisi gerekli / Desteklenmiyor.
+- Yeterli veri okunamazsa sağlık puanı yerine "Hesaplanamadı".
+- Pil: "prize takılı" ile "şarj oluyor" ayrıldı; Windows'un kalan süre tahmini eklendi.
+- Ağ hızında VPN ve sanal adaptörler artık iki kez sayılmıyor.
+- CSV dışa aktarmada formül enjeksiyonu engellendi.
+- Ekran kartı belleği donanım kimliğiyle eşleştiriliyor.
+- Güvenlik: Defender kapalı / başka antivirüs / okunamadı ayrımı, kayıtlı antivirüsler, güvenlik duvarı profilleri ayrı, UAC, Uzak Masaüstü, BitLocker.
+
+**Yeni sayfalar (hepsi gerçek veri, salt okunur)**
+- Tüm güncellemeler: Windows Update ve WinGet'in sunduğu güncellemeler (yalnızca liste).
+- Sürücüler: kurulu sürücüler, imza durumu, sorun bildiren aygıtlar ve hata kodu açıklamaları.
+- Programlar, Pil ve enerji, Depolama, Ağ ve internet, Güvenlik.
+
+**Arayüz**
+- Kategorili sol menü ve ikonlar, arama kutusu, koyu/açık/sistem teması, TR/EN düğmesi, uygulama ikonu.
+- Tablolarda filtre ve CSV; kartlarda filtre ve panoya (maskeli) kopyalama.
+
 ## PRO 2.0.0-alpha.1 — 2026-12-11 (dev/v2.0 dalında)
 Yeni C#/.NET 10/WPF uygulamasının ilk çalışan sürümü. Yalnızca salt okunur; sistemde hiçbir şeyi değiştirmez.
 

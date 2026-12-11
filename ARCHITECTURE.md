@@ -15,6 +15,15 @@ pro/
 - **Arayüz donmaz:** Analiz arka plan iş parçacığında, canlı ölçümler saniyede bir ve yalnızca sayfa görünürken çalışır.
 - **Çekirdek sürücü yok:** Canlı ölçümler belgelenmiş Win32 çağrılarıyla alınır.
 
+## alpha.2 ile eklenenler
+- `Wmi.Query(..., out WmiStatus)`: sorgu başına zaman sınırı ve erişim reddi / bulunamadı / zaman aşımı ayrımı.
+- `InfoState`: eksik değerin nedeni kullanıcıya kadar taşınır.
+- `Power`: `GetSystemPowerStatus` yorumu saf işlevdedir (`Interpret`), birim testlidir.
+- `Modules`, `DriverInventory`, `InstalledPrograms`, `UpdateScanner`: sayfaların salt okunur veri kaynakları. `TableResult` her taramanın durumunu (`OpStatus`) ve zamanını taşır.
+- Arayüzde iki genel sayfa türü: `SectionsPage` (kartlar) ve `TablePage` (tablo). Yeni salt okunur modül eklemek tek satırdır.
+- `Theme`: fırçalar çalışma anında değiştirilir; tema ve dil `%LOCALAPPDATA%` altında saklanır.
+- Paketleme: `pro/installer/setup.iss` (Inno Setup), tek dosya bağımsız yayın; CI kurulum-çalıştırma-kaldırma turunu dener.
+
 ## Henüz olmayanlar
 - Yönetici yardımcı motoru (ayrı süreç, adlandırılmış kanal, tipli komutlar). İlk değişiklik yapan işlemle birlikte yazılacak.
 - Kalıcı ayarlar ve geçmiş (SQLite), Geri Alma Merkezi, kurulum paketi, kod imzası.

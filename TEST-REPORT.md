@@ -1,33 +1,30 @@
-# Test raporu — v1.6
+# Test raporu
 
-## Gerçekten çalıştırılan testler
-- **Ortam:** GitHub Actions, Windows Server 2025 (10.0.26100), Windows PowerShell 5.1, İngilizce, yönetici.
-- **Tarih:** 2026-12-11
-- **Sonuç:** 40 geçti, 0 kaldı. Ham çıktı: `TEST-RESULTS.txt` (CI her çalıştığında yeniler).
-- **Çalıştırma:** `powershell -NoProfile -ExecutionPolicy Bypass -File tests\run-tests.ps1`
+Tüm testler GitHub Actions üzerinde gerçek Windows'ta çalışır (Windows Server 2025, 10.0.26100, sanal makine, yönetici). Ham çıktılar her çalıştırmada dala yazılır.
 
-| Grup | Ne doğrulandı |
-|---|---|
-| Sözdizimi | Dosya 0 hatayla ayrıştırılıyor, CRLF, başlatıcı başlığı |
-| Arayüz | Tüm pencere ve 24 düğme hatasız kuruluyor (pencere gösterilmeden) |
-| Dil | TR ve EN aynı 239 anahtara sahip, kodda kullanılan her anahtar var |
-| Özellik envanteri | 24 düğmenin hepsi yerinde, katalogda 30+ program |
-| Güvenli silici | İzin listesi dışı reddediliyor, junction hedefi silinmiyor, junction kök reddediliyor |
-| winget ayrıştırıcı | Gerçek çıktı, Türkçe başlık, `< sürüm`, msstore kimliği, kesik kimlik |
-| Sonuç sınıflandırma | Başarısız/durdurulmuş/uyarılı/temiz |
-| Salt okunur görevler | Sistem bilgisi, sağlık puanı, çökme teşhisi, disk, iz kontrolü, tehdit geçmişi, yeniden başlatma, winget listesi |
+## PRO 2.0.0-alpha.2 — 2026-12-11
 
-## CI'ın bulduğu hatalar (düzeltildi)
-1. Çökme teşhisi, olay günlüğü sorgusu "The parameter is incorrect" verince tümüyle çöküyordu.
-2. winget ayrıştırıcısının dönüş biçimi hatalıydı.
+| Test | Sonuç | Ham çıktı |
+|---|---|---|
+| Derleme (`PcCarePro.sln`, Release) | 0 hata, 0 uyarı | `pro/BUILD-LOG.txt` |
+| Birim ve canlı sistem testleri (xUnit) | 57 / 57 geçti | `pro/TEST-RESULTS.txt` |
+| Arayüz: 12 sayfa, TR koyu (veriler yüklenerek), EN koyu, TR açık | 36 görüntü, hata yok | `pro/shots/` |
+| Tüm güncellemeler taraması (Windows Update + WinGet) | 31 satır, 10,8 sn, Başarılı | `pro/shots/ok-tr-dark.txt` |
+| Sürücü envanteri | 58 sürücü, 1 sorunlu aygıt | aynı |
+| Program envanteri | 59 program | aynı |
+| Bağımsız portable EXE (.NET kurulu olmadan çalışacak biçimde paketlenmiş) | çalıştı, 12 sayfa | `pro/dist/RELEASE-BUILD.txt` |
+| Kurulum paketi: sessiz kurulum → kurulan programı çalıştır → sessiz kaldır | hepsi çıkış kodu 0; dosya kuruldu ve kaldırıldı | aynı |
 
-## Test EDİLMEYENLER
-Bunlar yazıldı ama gerçek sistemde uçtan uca çalıştırılmadı:
-- Gerçek profilde temizlik, Windows Update önbelleği, geri dönüşüm kutusu
-- Defender taraması ve tehdit kaldırma
-- winget ile gerçek güncelleme ve program kurma, seçim penceresi
-- Windows Update kurulumu, Store/Office güncellemesi
-- Ağ sıfırlama, sürücü yedeği, DISM/SFC, geri yükleme noktası
-- Fare ve klavye ile arayüz kullanımı, pencerelerin görünümü
-- Türkçe Windows, Windows 10, Windows 11 istemci sürümü, yüksek DPI
-- Yönetici izni reddi, internet kesintisi, başka antivirüs kurulu senaryoları
+### Test grupları (57)
+Sağlık puanı motoru (11), dışa aktarma ve maskeleme (9), dil tabloları (3), araç listesi ve model (6), güç durumu yorumlama (4), sağlamlaştırma: CSV enjeksiyonu, eksik veri nedenleri, yetersiz veri, sanal adaptörler (12), WinGet ayrıştırıcı (3), gerçek makinede toplayıcılar (9).
+
+### Test EDİLMEYENLER
+- **Elle kullanım:** hiçbir düğmeye fareyle tıklanmadı (bkz. BUTTON-AUDIT.md).
+- **Gerçek donanım:** dizüstü pili, şarj/deşarj geçişi, harici ekran kartı belleği, All-in-One algılama, Wi-Fi, çoklu disk/RAID/USB.
+- **Ortam:** Windows 11 istemci, Windows 10, Türkçe Windows, normal (yönetici olmayan) kullanıcı, ARM64, %125–200 DPI, ekran okuyucu.
+- **Hata senaryoları:** internet yok, WinGet yok, başka antivirüs kurulu, Windows Update erişimi reddedilmiş, disk dolu, kaydetme izni yok.
+- **Uzun süre çalışma:** bellek sızıntısı ve kaynak tüketimi ölçülmedi.
+- **Temiz makine:** test makinesinde .NET kurulu; portable EXE'nin .NET'siz makinede açıldığı ayrıca doğrulanmadı (paket bağımsız olarak üretildi).
+
+## BAT v1.6
+40 / 40 geçti (`TEST-RESULTS.txt`). Yıkıcı işlemler elle denenmedi.
