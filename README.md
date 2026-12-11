@@ -13,7 +13,7 @@ Free all-in-one maintenance tool for Windows 10 / 11.
 - Repair (DISM + SFC), disk health, battery report, system info, restore point, report export
 - Pre-reinstall backup (all drivers + installed program list)
 - English / Türkçe interface
-- Updates itself automatically
+- Notifies you when a new version is available (never installs code by itself)
 
 ## Usage
 1. Download `MahmutCandan_PC_Care.bat`
