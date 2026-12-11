@@ -761,7 +761,7 @@ $global:JobWingetList = {
       [void]$res.Add(('{0}|{1}|{2}|{3}|{4}' -f $name, $id, $cur, $new, $tk[$n - 1]))
     }
     [void]$res.Add("SKIP|$skip")
-    , $res.ToArray()
+    $res.ToArray()
   }
   & winget source update --disable-interactivity 2>&1 | Out-Null
   $raw = @(& winget upgrade --include-unknown --accept-source-agreements --disable-interactivity 2>&1 | ForEach-Object { [string]$_ })
@@ -833,15 +833,16 @@ $global:JobCrash = {
     0x124='WHEA_UNCORRECTABLE_ERROR'; 0x133='DPC_WATCHDOG_VIOLATION'; 0x139='KERNEL_SECURITY_CHECK_FAILURE'
     0x13A='KERNEL_MODE_HEAP_CORRUPTION'; 0x141='VIDEO_ENGINE_TIMEOUT_DETECTED'; 0x154='UNEXPECTED_STORE_EXCEPTION'
   }
+  function Ev([hashtable]$f, [int]$max) { try { @(Get-WinEvent -FilterHashtable $f -MaxEvents $max -ErrorAction Stop) } catch { @() } }
   function Short([string]$m, [int]$n) { $m = $m -replace '\s+', ' '; if ($m.Length -gt $n) { $m.Substring(0, $n) + '...' } else { $m } }
   function Show([string]$title, [hashtable]$filter, [int]$max) {
     $ev = @()
     $provs = @($filter['ProviderName'])
     if ($provs.Count -gt 1) {
       # one query per provider: a provider name missing on this PC must not cancel the others
-      foreach ($p in $provs) { $f2 = $filter.Clone(); $f2['ProviderName'] = $p; $ev += @(Get-WinEvent -FilterHashtable $f2 -MaxEvents $max -ErrorAction SilentlyContinue) }
+      foreach ($p in $provs) { $f2 = $filter.Clone(); $f2['ProviderName'] = $p; $ev += @(Ev $f2 $max) }
       $ev = @($ev | Sort-Object TimeCreated -Descending | Select-Object -First $max)
-    } else { $ev = @(Get-WinEvent -FilterHashtable $filter -MaxEvents $max -ErrorAction SilentlyContinue) }
+    } else { $ev = @(Ev $filter $max) }
     if ($ev.Count -eq 0) { return }
     ""
     "== $title =="
@@ -851,7 +852,7 @@ $global:JobCrash = {
   "$($S.crLastBoot): $($os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm'))"
   ""
   "== $($S.crKp) =="
-  $kp = @(Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-Kernel-Power'; Id=41; StartTime=$from} -MaxEvents 15 -ErrorAction SilentlyContinue)
+  $kp = @(Ev @{LogName='System'; ProviderName='Microsoft-Windows-Kernel-Power'; Id=41; StartTime=$from} 15)
   if ($kp.Count -eq 0) { "  [OK] $($S.crNone)" }
   foreach ($e in $kp) {
     $d = @{}

@@ -138,18 +138,19 @@ if ($fn) {
 
 Say ''
 Say '--- 8. Read-only tasks run on this machine'
-$S = $global:T.en
+$strings = $global:T['en']
+Say "      strings: type=$($strings.GetType().Name) count=$($strings.Count) sample=[$($strings['pcName'])] psS=[$(try { (Get-Variable S -ErrorAction Stop).Options } catch { 'none' })]"
 foreach ($j in 'JobInfo', 'JobHealth', 'JobCrash', 'JobDisk', 'JobTrace', 'JobHistory', 'JobPending', 'JobWingetList') {
   $sb = Get-Variable -Name $j -Scope Global -ValueOnly -ErrorAction SilentlyContinue
   if (-not $sb) { Check "$j exists" $false; continue }
   $err = $null; $o = $null
-  try { $o = @(& $sb $S 2>&1) } catch { $err = $_.Exception.Message }
+  try { $o = @(& $sb $strings 2>&1) } catch { $err = $_.Exception.Message + ' @L' + $_.InvocationInfo.ScriptLineNumber + ' ' + $_.InvocationInfo.Line.Trim() }
   $errRecs = @($o | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
   $text = @($o | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { [string]$_ })
   Check "$j runs (lines: $($text.Count), errors: $($errRecs.Count))" (-not $err -and $errRecs.Count -eq 0 -and $text.Count -gt 0) ("$err " + (($errRecs | Select-Object -First 2 | ForEach-Object { $_.ToString() }) -join ' ; '))
   foreach ($l in ($text | Select-Object -First 14)) { Say "        | $l" }
 }
-$h = @(& $global:JobHealth $S | ForEach-Object { [string]$_ })
+$h = @(& $global:JobHealth $strings | ForEach-Object { [string]$_ })
 Check 'health score line present and within 0-100' ([bool]($h | Where-Object { $_ -match '^HEALTH SCORE: (\d+) / 100$' -and [int]$Matches[1] -le 100 }))
 Check 'health data coverage line present' ([bool]($h | Where-Object { $_ -match '^Data coverage.*: \d+ / \d+$' }))
 
