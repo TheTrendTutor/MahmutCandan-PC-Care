@@ -68,8 +68,8 @@ $fn = Get-Fn 'Wipe-Dir'
 Check 'Wipe-Dir function found' ([bool]$fn)
 if ($fn) {
   Invoke-Expression $fn
-  $t = Join-Path $env:TEMP ('mcpc-test-' + [guid]::NewGuid().ToString('N'))
-  $clean = Join-Path $t 'clean'; $outside = Join-Path $t 'outside'
+  $tmpRoot = Join-Path $env:TEMP ('mcpc-test-' + [guid]::NewGuid().ToString('N'))
+  $clean = Join-Path $tmpRoot 'clean'; $outside = Join-Path $tmpRoot 'outside'
   $null = New-Item -ItemType Directory -Path (Join-Path $clean 'sub\deep') -Force
   $null = New-Item -ItemType Directory -Path $outside -Force
   Set-Content -LiteralPath (Join-Path $clean 'a.tmp') -Value ('x' * 1000)
@@ -85,13 +85,13 @@ if ($fn) {
   Check 'files inside are deleted (incl. read-only, nested)' (-not (Test-Path (Join-Path $clean 'a.tmp')) -and -not (Test-Path (Join-Path $clean 'sub')) -and -not (Test-Path (Join-Path $clean 'ro.tmp')))
   Check 'bytes freed are reported' ($freed -ge 3000) "freed=$freed"
   Check 'junction target is NOT deleted' (Test-Path -LiteralPath (Join-Path $outside 'KEEP.txt'))
-  $null = New-Item -ItemType Directory -Path (Join-Path $t 'real') -Force
-  Set-Content -LiteralPath (Join-Path $t 'real\KEEP2.txt') -Value 'k'
-  cmd /c mklink /J "$t\rootlink" "$t\real" | Out-Null
-  $f2 = Wipe-Dir (Join-Path $t 'rootlink') @($t)
-  Check 'a root that is itself a junction is refused' ($f2 -eq 0 -and (Test-Path -LiteralPath (Join-Path $t 'real\KEEP2.txt')))
-  cmd /c rmdir "$clean\link" 2>$null | Out-Null; cmd /c rmdir "$t\rootlink" 2>$null | Out-Null
-  Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue
+  $null = New-Item -ItemType Directory -Path (Join-Path $tmpRoot 'real') -Force
+  Set-Content -LiteralPath (Join-Path $tmpRoot 'real\KEEP2.txt') -Value 'k'
+  cmd /c mklink /J "$tmpRoot\rootlink" "$tmpRoot\real" | Out-Null
+  $f2 = Wipe-Dir (Join-Path $tmpRoot 'rootlink') @($tmpRoot)
+  Check 'a root that is itself a junction is refused' ($f2 -eq 0 -and (Test-Path -LiteralPath (Join-Path $tmpRoot 'real\KEEP2.txt')))
+  cmd /c rmdir "$clean\link" 2>$null | Out-Null; cmd /c rmdir "$tmpRoot\rootlink" 2>$null | Out-Null
+  Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Say ''
@@ -139,7 +139,7 @@ if ($fn) {
 Say ''
 Say '--- 8. Read-only tasks run on this machine'
 $strings = $global:T['en']
-Say "      strings: type=$($strings.GetType().Name) count=$($strings.Count) sample=[$($strings['pcName'])] psS=[$(try { (Get-Variable S -ErrorAction Stop).Options } catch { 'none' })]"
+Check 'text table available to tasks' ($strings -is [hashtable] -and $strings.Count -gt 200)
 foreach ($j in 'JobInfo', 'JobHealth', 'JobCrash', 'JobDisk', 'JobTrace', 'JobHistory', 'JobPending', 'JobWingetList') {
   $sb = Get-Variable -Name $j -Scope Global -ValueOnly -ErrorAction SilentlyContinue
   if (-not $sb) { Check "$j exists" $false; continue }
