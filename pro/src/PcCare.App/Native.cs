@@ -43,15 +43,20 @@ internal static class Native
         return (100.0 * used / m.ullTotalPhys, used, m.ullTotalPhys);
     }
 
-    static long _rx = -1, _tx = -1; static DateTime _netAt;
+    public enum NetState { Ok, Measuring, NoAdapter, Error }
+    public readonly record struct NetSample(NetState State, double Down, double Up);
 
-    /// <summary>Bytes per second (down, up) over the active physical interfaces; null on the first call,
-    /// after a counter reset and when the adapter set changes (sleep/wake, cable, Wi-Fi switch).</summary>
-    public static (double down, double up)? NetworkRate()
+    static long _rx = -1, _tx = -1, _netTicks;
+    static string _adapters = "";
+
+    /// <summary>Bytes per second over the active physical interfaces. The baseline is thrown away (state Measuring)
+    /// on the first call, when the adapter set changes (Wi-Fi/Ethernet switch, cable), when a counter goes backwards,
+    /// and after a gap of more than five seconds (sleep/wake), so none of these can show up as a speed spike.</summary>
+    public static NetSample NetworkRate()
     {
         try
         {
-            long rx = 0, tx = 0;
+            long rx = 0, tx = 0; var ids = new List<string>();
             foreach (var n in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (n.OperationalStatus != OperationalStatus.Up) continue;
@@ -59,18 +64,19 @@ internal static class Native
                 // VPN and virtual adapters carry traffic that is already counted on the physical adapter.
                 if (PcCare.Core.Modules.IsVirtualAdapter(n.Name, n.Description)) continue;
                 var s = n.GetIPStatistics();
-                rx += s.BytesReceived; tx += s.BytesSent;
+                rx += s.BytesReceived; tx += s.BytesSent; ids.Add(n.Id);
             }
-            var now = DateTime.UtcNow;
-            (double, double)? res = null;
-            if (_rx >= 0)
-            {
-                var sec = (now - _netAt).TotalSeconds;
-                if (sec > 0.2 && rx >= _rx && tx >= _tx) res = ((rx - _rx) / sec, (tx - _tx) / sec);
-            }
-            _rx = rx; _tx = tx; _netAt = now;
-            return res;
+            ids.Sort(StringComparer.Ordinal);
+            var set = string.Join("|", ids);
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();   // monotonic: unaffected by clock changes
+            double sec = _netTicks == 0 ? 0 : (now - _netTicks) / (double)System.Diagnostics.Stopwatch.Frequency;
+            bool usable = _rx >= 0 && set == _adapters && rx >= _rx && tx >= _tx && sec > 0.2 && sec < 5;
+            var result = ids.Count == 0 ? new NetSample(NetState.NoAdapter, 0, 0)
+                       : usable ? new NetSample(NetState.Ok, (rx - _rx) / sec, (tx - _tx) / sec)
+                       : new NetSample(NetState.Measuring, 0, 0);
+            _rx = rx; _tx = tx; _netTicks = now; _adapters = set;
+            return result;
         }
-        catch { return null; }
+        catch { _rx = -1; return new NetSample(NetState.Error, 0, 0); }
     }
 }

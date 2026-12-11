@@ -10,7 +10,7 @@ using PcCare.Core;
 namespace PcCare.App;
 
 /// <summary>Live CPU / memory / network cards. Shared by the dashboard and the live page.</summary>
-internal sealed class LiveCards
+internal sealed class LiveCards : IDisposable
 {
     readonly TextBlock _cpu = Ui.Text("—", 26, "Text", true), _ram = Ui.Text("—", 26, "Text", true), _net = Ui.Text("—", 26, "Text", true);
     readonly TextBlock _ramSub = Ui.Text("", 12, "Muted"), _netSub = Ui.Text("", 12, "Muted"), _cpuSub = Ui.Text("", 12, "Muted");
@@ -24,10 +24,22 @@ internal sealed class LiveCards
         _ramLine = new Sparkline { Height = chartHeight, Stroke = Ui.B("Mint") };
         _netLine = new Sparkline { Height = chartHeight, Stroke = Ui.B("Warn"), Max = 0 };
         View = Ui.Columns(14, Make(Loc.T("live.cpu"), _cpu, _cpuSub, _cpuLine), Make(Loc.T("live.ram"), _ram, _ramSub, _ramLine), Make(Loc.T("live.net"), _net, _netSub, _netLine));
-        _timer.Tick += (_, _) => Sample();
-        View.Loaded += (_, _) => { Sample(); _timer.Start(); };
-        View.Unloaded += (_, _) => _timer.Stop();   // no background work while the page is not shown
+        _timer.Tick += OnTick;
+        View.Loaded += OnLoaded;
+        View.Unloaded += OnUnloaded;   // no background work while the page is not shown
     }
+
+    void OnTick(object? sender, EventArgs e) => Sample();
+    void OnLoaded(object sender, RoutedEventArgs e) { Sample(); _timer.Start(); }
+    void OnUnloaded(object sender, RoutedEventArgs e) => _timer.Stop();
+
+    public void Dispose()
+    {
+        _timer.Stop();
+        _timer.Tick -= OnTick; View.Loaded -= OnLoaded; View.Unloaded -= OnUnloaded;
+    }
+
+    int _cpuMisses, _samples;
 
     static Border Make(string title, TextBlock big, TextBlock sub, Sparkline line)
     {
@@ -46,31 +58,42 @@ internal sealed class LiveCards
         return bits >= 1e6 ? (bits / 1e6).ToString("0.0") + " Mbps" : (bits / 1e3).ToString("0") + " kbps";
     }
 
+    /// <summary>A reading that fails is shown as such; the previous number is never left on screen as if it were current.</summary>
     void Sample()
     {
+        _samples++;
         var cpu = Native.CpuPercent();
-        if (cpu is not null) { _cpu.Text = "%" + cpu.Value.ToString("0"); _cpuLine.Push(cpu.Value); }
+        if (cpu is not null) { _cpuMisses = 0; _cpu.Text = "%" + cpu.Value.ToString("0"); _cpu.Foreground = Ui.B("Text"); _cpuLine.Push(cpu.Value); }
+        else if (_samples > 1 && ++_cpuMisses >= 2) { _cpu.Text = Loc.T("unknown"); _cpu.Foreground = Ui.B("Warn"); }
+        else if (_samples == 1) _cpu.Text = "…";
         _cpuSub.Text = Environment.ProcessorCount + " " + (Loc.Lang == "tr" ? "mantıksal işlemci" : "logical processors");
         var mem = Native.Memory();
         if (mem is not null)
         {
-            _ram.Text = "%" + mem.Value.percent.ToString("0");
+            _ram.Text = "%" + mem.Value.percent.ToString("0"); _ram.Foreground = Ui.B("Text");
             _ramSub.Text = $"{Fmt.Bytes(mem.Value.used)} / {Fmt.Bytes(mem.Value.total)} {Loc.T("live.used")}";
             _ramLine.Push(mem.Value.percent);
         }
-        else _ram.Text = Loc.T("unknown");
+        else { _ram.Text = Loc.T("unknown"); _ram.Foreground = Ui.B("Warn"); _ramSub.Text = Loc.T("live.stale"); }
         var net = Native.NetworkRate();
-        if (net is not null)
+        switch (net.State)
         {
-            _net.Text = "↓ " + Rate(net.Value.down);
-            _netSub.Text = "↑ " + Rate(net.Value.up) + " " + Loc.T("live.up");
-            _netLine.Push(net.Value.down);
+            case Native.NetState.Ok:
+                _net.Text = "↓ " + Rate(net.Down); _net.Foreground = Ui.B("Text");
+                _netSub.Text = "↑ " + Rate(net.Up) + " " + Loc.T("live.up");
+                _netLine.Push(net.Down);
+                break;
+            case Native.NetState.Measuring: _net.Text = "…"; _netSub.Text = Loc.T("live.measuring"); break;
+            case Native.NetState.NoAdapter: _net.Text = "—"; _net.Foreground = Ui.B("Warn"); _netSub.Text = Loc.T("live.noNet"); break;
+            default: _net.Text = Loc.T("unknown"); _net.Foreground = Ui.B("Warn"); _netSub.Text = Loc.T("live.stale"); break;
         }
     }
 }
 
-internal sealed class DashboardPage : UserControl
+internal sealed class DashboardPage : UserControl, IDisposable
 {
+    readonly Action _onChanged;
+    readonly LiveCards _live = new(34);
     readonly AppState _state;
     readonly Ring _ring = new() { Width = 142, Height = 142 };
     readonly TextBlock _status = Ui.Text("", 14, "Mint", true), _meta = Ui.Text("", 12, "Muted");
@@ -113,13 +136,17 @@ internal sealed class DashboardPage : UserControl
         root.Children.Add(Ui.Header(Loc.T("home.title"), Loc.T("home.sub")));
         root.Children.Add(hero);
         _scores.Margin = new Thickness(0, 14, 0, 0); root.Children.Add(_scores);
-        var live = new LiveCards(34).View; live.Margin = new Thickness(0, 14, 0, 0); root.Children.Add(live);
+        var live = _live.View; live.Margin = new Thickness(0, 14, 0, 0); root.Children.Add(live);
         root.Children.Add(Ui.Card(findingsBox, new Thickness(0, 14, 0, 8)));
         Content = Ui.Scroll(root);
 
-        _state.Changed += () => Dispatcher.Invoke(Render);
+        _onChanged = () => Dispatcher.Invoke(Render);
+        _state.Changed += _onChanged;
         Render();
     }
+
+    /// <summary>Called when the page is thrown away (theme or language change): stop listening and stop the timer.</summary>
+    public void Dispose() { _state.Changed -= _onChanged; _live.Dispose(); }
 
     static FrameworkElement Fact(string label, string? value)
     {
@@ -132,20 +159,21 @@ internal sealed class DashboardPage : UserControl
         return g;
     }
 
-    static Border ScoreCard(string title, int? value)
+    static Border ScoreCard(string title, int? value, Coverage? coverage)
     {
         var sp = new StackPanel();
         sp.Children.Add(Ui.Text(Loc.Upper(title), 11, "Muted"));
         var big = Ui.Text(value?.ToString() ?? Loc.T("unknown"), value is null ? 18 : 28, Ui.ScoreBrush(value), true);
         big.Margin = new Thickness(0, 8, 0, 0);
         sp.Children.Add(big);
+        if (coverage is not null) { var c = Ui.Text($"{Loc.T("home.coverage")}: {coverage}", 11, coverage.Value.Measured < coverage.Value.Total ? "Warn" : "Muted"); c.Margin = new Thickness(0, 4, 0, 0); sp.Children.Add(c); }
         return Ui.Card(sp);
     }
 
     void Render()
     {
         _analyse.IsEnabled = !_state.Busy;
-        _analyse.Content = _state.Busy ? Loc.T("home.analyzing") : Loc.T("home.analyze");
+        _analyse.Content = _state.Busy ? Loc.T("home.analyzing") : _state.LastError is not null ? Loc.T("home.retry") : Loc.T("home.analyze");
         var h = _state.Health; var s = _state.Snapshot;
         _ring.Value = h?.Overall;
         _ring.Fill = Ui.B(Ui.ScoreBrush(h?.Overall) == "Muted" ? "Mint" : Ui.ScoreBrush(h?.Overall));
@@ -154,8 +182,10 @@ internal sealed class DashboardPage : UserControl
         {
             _status.Text = h.InsufficientData ? Loc.T("home.insufficient") : h.Overall is null ? Loc.T("unknown") : h.Overall >= 85 ? Loc.T("home.good") : h.Overall >= 65 ? Loc.T("home.mid") : Loc.T("home.bad");
             _status.Foreground = Ui.B(Ui.ScoreBrush(h.Overall));
-            _meta.Text = $"{Loc.T("home.last")}: {_state.AnalysedAt:yyyy-MM-dd HH:mm}  ·  {Loc.T("home.coverage")}: {h.Measured} / {h.Total}";
+            _meta.Text = $"{Loc.T("home.last")}: {_state.AnalysedAt:yyyy-MM-dd HH:mm}  ·  {Loc.T("home.coverage")}: {h.Measured} / {h.Total}" + (h.CappedByCritical ? "\n" + Loc.T("home.capped") : "");
         }
+
+        if (_state.LastError is not null && !_state.Busy) { _status.Text = _state.LastError; _status.Foreground = Ui.B("Red"); }
 
         _identity.Children.Clear();
         _identity.Children.Add(Ui.Text(s?.Model ?? Loc.T("nav.pc"), 17, "Text", true));
@@ -172,8 +202,8 @@ internal sealed class DashboardPage : UserControl
         _scores.Children.Clear(); _scores.ColumnDefinitions.Clear();
         var cards = new UIElement[]
         {
-            ScoreCard(Loc.T("score.security"), h?.Security), ScoreCard(Loc.T("score.performance"), h?.Performance),
-            ScoreCard(Loc.T("score.hardware"), h?.Hardware), ScoreCard(Loc.T("score.stability"), h?.Stability)
+            ScoreCard(Loc.T("score.security"), h?.Security, h?.SecurityCoverage), ScoreCard(Loc.T("score.performance"), h?.Performance, h?.PerformanceCoverage),
+            ScoreCard(Loc.T("score.hardware"), h?.Hardware, h?.HardwareCoverage), ScoreCard(Loc.T("score.stability"), h?.Stability, h?.StabilityCoverage)
         };
         var cols = Ui.Columns(14, cards);
         _scores.Children.Add(cols);
@@ -192,8 +222,10 @@ internal sealed class DashboardPage : UserControl
     }
 }
 
-internal sealed class ComputerPage : UserControl
+internal sealed class ComputerPage : UserControl, IDisposable
 {
+    readonly Action _onChanged;
+    public void Dispose() => _state.Changed -= _onChanged;
     readonly AppState _state;
     readonly WrapPanel _cards = new();
     readonly CheckBox _mask = new() { IsChecked = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
@@ -218,7 +250,8 @@ internal sealed class ComputerPage : UserControl
         root.Children.Add(_cards);
         Content = Ui.Scroll(root);
         SizeChanged += (_, _) => Layout2();
-        _state.Changed += () => Dispatcher.Invoke(Render);
+        _onChanged = () => Dispatcher.Invoke(Render);
+        _state.Changed += _onChanged;
         Render();
     }
 
@@ -259,8 +292,8 @@ internal sealed class ComputerPage : UserControl
         if (s is null) return;
         bool mask = _mask.IsChecked == true;
         var ext = fmt.ToLowerInvariant();
-        var dlg = new SaveFileDialog { FileName = $"PC-Care-PRO-{DateTime.Now:yyyyMMdd-HHmm}.{ext}", Filter = $"{fmt} (*.{ext})|*.{ext}" };
-        if (dlg.ShowDialog() != true) return;
+        var path = Dialogs.SaveFile($"PC-Care-PRO-{DateTime.Now:yyyyMMdd-HHmm}.{ext}", $"{fmt} (*.{ext})|*.{ext}");
+        if (path is null) return;
         try
         {
             var text = fmt switch
@@ -270,20 +303,22 @@ internal sealed class ComputerPage : UserControl
                 "CSV" => Exporter.ToCsv(s.Sections, mask),
                 _ => Exporter.ToText(s.Sections, mask)
             };
-            File.WriteAllText(dlg.FileName, text, new UTF8Encoding(true));
-            _note.Text = $"{Loc.T("pc.saved")}: {dlg.FileName}"; _note.Foreground = Ui.B("Mint");
+            File.WriteAllText(path, text, new UTF8Encoding(true));
+            _note.Text = $"{Loc.T("pc.saved")}: {path}"; _note.Foreground = Ui.B("Mint");
         }
         catch (Exception ex) { _note.Text = $"{Loc.T("pc.saveFail")}: {ex.Message}"; _note.Foreground = Ui.B("Red"); }
     }
 }
 
-internal sealed class LivePage : UserControl
+internal sealed class LivePage : UserControl, IDisposable
 {
+    readonly LiveCards _live = new(150);
+    public void Dispose() => _live.Dispose();
     public LivePage()
     {
         var root = new StackPanel();
         root.Children.Add(Ui.Header(Loc.T("live.title"), Loc.T("live.sub")));
-        root.Children.Add(new LiveCards(150).View);
+        root.Children.Add(_live.View);
         var note = Ui.Text(Loc.T("live.sensors"), 12, "Muted");
         root.Children.Add(Ui.Card(note, new Thickness(0, 14, 0, 0)));
         Content = Ui.Scroll(root);
@@ -328,7 +363,7 @@ internal sealed class ToolsPage : UserControl
     {
         var t = WindowsTools.Find(id);   // only entries of the fixed allow-list can be started
         if (t is null) return;
-        try { Process.Start(new ProcessStartInfo(t.File, t.Args) { UseShellExecute = true }); _msg.Text = ""; }
+        try { Dialogs.Launch(t); _msg.Text = ""; }
         catch { _msg.Text = $"{t.Name}: {Loc.T("tools.fail")}"; }
     }
 }
@@ -337,15 +372,17 @@ internal sealed class AboutPage : UserControl
 {
     public AboutPage()
     {
-        var ver = System.Reflection.Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "2.0";
-        int plus = ver.IndexOf('+'); if (plus > 0) ver = ver[..plus];
+        var ver = BuildInfo.Version;
         var sp = new StackPanel();
         sp.Children.Add(Ui.Text("MahmutCandan PC Care PRO", 20, "Text", true));
         var sub = Ui.Text(Loc.T("app.sub"), 11, "Mint"); sub.Margin = new Thickness(0, 4, 0, 14); sp.Children.Add(sub);
         sp.Children.Add(Ui.Text($"{Loc.T("about.version")}: {ver}", 13, "Muted"));
+        sp.Children.Add(Ui.Text($"{Loc.T("about.commit")}: {BuildInfo.Commit ?? Loc.T("unknown")}", 13, "Muted"));
+        var signer = BuildInfo.Signer;
+        var sig = Ui.Text(signer is null ? Loc.T("about.unsigned") : $"{Loc.T("about.signed")}: {signer}", 13, signer is null ? "Warn" : "Mint");
+        sig.Margin = new Thickness(0, 6, 0, 0); sp.Children.Add(sig);
         foreach (var k in new[] { "about.text", "about.alpha", "about.planned", "about.privacy" }) { var t = Ui.Text(Loc.T(k), 14, k == "about.alpha" ? "Warn" : k == "about.planned" ? "Muted" : "Text"); t.Margin = new Thickness(0, 12, 0, 0); sp.Children.Add(t); }
-        var sig = Ui.Text("MahmutCandan © 2026", 12, "Muted"); sig.Margin = new Thickness(0, 18, 0, 0); sp.Children.Add(sig);
+        var owner = Ui.Text("MahmutCandan © 2026", 12, "Muted"); owner.Margin = new Thickness(0, 18, 0, 0); sp.Children.Add(owner);
         var root = new StackPanel();
         root.Children.Add(Ui.Header(Loc.T("about.title"), "Your Computer. Your Control."));
         root.Children.Add(Ui.Card(sp));
@@ -366,6 +403,9 @@ internal sealed class SectionsPage : UserControl, ILoadable, IReportsStatus
     List<InfoSection> _data = new();
     bool _busy;
     public string StatusLine { get; private set; } = "";
+    public bool Failed { get; private set; }
+    public int VisibleCount { get; private set; }
+    public Task Pending => _loading ?? Task.CompletedTask;
 
     public SectionsPage(string titleKey, string subKey, Func<List<InfoSection>> loader)
     {
@@ -374,7 +414,7 @@ internal sealed class SectionsPage : UserControl, ILoadable, IReportsStatus
         var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         _refresh.Margin = new Thickness(0, 0, 8, 0); _refresh.Click += async (_, _) => await LoadAsync();
         var copy = Ui.Btn(Loc.T("ui.copy")); copy.Margin = new Thickness(0, 0, 12, 0);
-        copy.Click += (_, _) => { try { Clipboard.SetText(Exporter.ToText(_data, true)); _stamp.Text = Loc.T("ui.copied"); } catch { } };
+        copy.Click += (_, _) => { try { Dialogs.SetClipboard(Exporter.ToText(_data, true)); _stamp.Text = Loc.T("ui.copied"); } catch (Exception ex) { _stamp.Text = ex.Message; _stamp.Foreground = Ui.B("Red"); } };
         _filter.TextChanged += (_, _) => Render();
         _stamp.VerticalAlignment = VerticalAlignment.Center;
         bar.Children.Add(_refresh); bar.Children.Add(_filterBox); bar.Children.Add(copy); bar.Children.Add(_stamp);
@@ -398,11 +438,12 @@ internal sealed class SectionsPage : UserControl, ILoadable, IReportsStatus
         try
         {
             _data = await Task.Run(_loader);
+            Failed = false;
             int known = _data.Sum(s => s.Items.Count(i => i.IsKnown)), total = _data.Sum(s => s.Items.Count);
             StatusLine = $"sections={_data.Count} known={known}/{total}";
             _stamp.Text = $"{Loc.T("ui.lastScan")}: {DateTime.Now:HH:mm:ss}  ·  {Loc.T("home.coverage")}: {known} / {total}";
         }
-        catch (Exception ex) { StatusLine = "ERROR " + ex.Message; _stamp.Text = ex.Message; _stamp.Foreground = Ui.B("Red"); }
+        catch (Exception ex) { Failed = true; StatusLine = "ERROR " + ex.Message; _stamp.Text = ex.Message; _stamp.Foreground = Ui.B("Red"); }
         finally { _busy = false; _refresh.IsEnabled = true; }
         Render();
     }
@@ -435,6 +476,7 @@ internal sealed class SectionsPage : UserControl, ILoadable, IReportsStatus
             }
             _cards.Children.Add(Ui.Card(sp, new Thickness(0, 0, 14, 14)));
         }
+        VisibleCount = _cards.Children.Count;
         Fit();
     }
 }
@@ -453,9 +495,15 @@ internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
     bool _busy;
     const int MaxRows = 1500;
     public string StatusLine { get; private set; } = "";
+    public bool Failed { get; private set; }
+    public int VisibleCount { get; private set; }
+    public Task Pending => _loading ?? Task.CompletedTask;
 
-    public TablePage(string titleKey, string subKey, string[] columns, double[] weights, Func<TableResult> loader, bool autoLoad)
+    readonly Action? _prepare;
+
+    public TablePage(string titleKey, string subKey, string[] columns, double[] weights, Func<TableResult> loader, bool autoLoad, Action? prepare = null)
     {
+        _prepare = prepare;
         _loader = loader; _columns = columns; _weights = weights;
         _filterBox = Ui.FilterBox(out _filter);
         _scan = Ui.Btn(Loc.T(autoLoad ? "ui.refresh" : "ui.scan"), true);
@@ -506,11 +554,14 @@ internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
         _busy = true; _scan.IsEnabled = false; _stamp.Text = Loc.T("ui.scanning"); _stamp.Foreground = Ui.B("Muted");
         try
         {
+            _prepare?.Invoke();   // e.g. ask for the WinGet agreement before the first scan
             _data = await Task.Run(_loader);
-            StatusLine = $"rows={_data.Rows.Count} status={_data.Status} notes={_data.Notes.Count}";
+            Failed = _data.Status == OpStatus.Failed;
+            StatusLine = $"rows={_data.Rows.Count} status={_data.Status} sources=[{string.Join("; ", _data.Sources.Select(x => x.Name + ":" + x.Status))}]";
         }
         catch (Exception ex)
         {
+            Failed = true;
             _data = new TableResult { Status = OpStatus.Failed };
             _data.Notes.Add("[!!] " + ex.Message);
             StatusLine = "ERROR " + ex.Message;
@@ -523,6 +574,17 @@ internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
     {
         _rows.Children.Clear(); _notes.Children.Clear();
         if (_data is null) return;
+        // One line per data source with its own outcome: "found nothing" and "could not ask" look different.
+        foreach (var src in _data.Sources)
+        {
+            var (mark, brush) = src.Status switch
+            {
+                OpStatus.Succeeded => ("[OK]", "Mint"), OpStatus.PartiallySucceeded => ("[?]", "Warn"),
+                OpStatus.NotSupported => ("[--]", "Muted"), OpStatus.Unknown or OpStatus.Cancelled => ("[?]", "Warn"), _ => ("[!!]", "Red")
+            };
+            var t = Ui.Text($"{mark} {src.Name}: {Loc.T("st." + src.Status)}{(src.Message.Length > 0 ? " · " + src.Message : "")}", 12, brush);
+            t.Margin = new Thickness(0, 0, 0, 4); _notes.Children.Add(t);
+        }
         foreach (var n in _data.Notes)
         {
             var brush = n.StartsWith("[!!]") ? "Red" : n.StartsWith("[?]") ? "Warn" : n.StartsWith("[OK]") ? "Mint" : "Muted";
@@ -532,6 +594,7 @@ internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
         var rows = q.Length == 0 ? _data.Rows : _data.Rows.Where(r => r.Any(c => c.Contains(q, StringComparison.CurrentCultureIgnoreCase))).ToList();
         int shown = 0;
         foreach (var r in rows) { if (shown >= MaxRows) break; _rows.Children.Add(Row(r, header: false, alt: shown % 2 == 1)); shown++; }
+        VisibleCount = shown;
         var status = _data.Status == OpStatus.Succeeded ? "" : "  ·  " + Loc.T("st." + _data.Status);
         _stamp.Text = $"{Loc.T("ui.lastScan")}: {_data.ScannedAt:HH:mm:ss}  ·  {shown} / {_data.Rows.Count} {Loc.T("ui.rows")}{status}";
         _stamp.Foreground = Ui.B(_data.Status == OpStatus.Failed ? "Red" : _data.Status == OpStatus.Succeeded ? "Muted" : "Warn");
@@ -540,9 +603,38 @@ internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
     void SaveCsv()
     {
         if (_data is null || _data.Rows.Count == 0) return;
-        var dlg = new SaveFileDialog { FileName = $"PC-Care-PRO-{DateTime.Now:yyyyMMdd-HHmm}.csv", Filter = "CSV (*.csv)|*.csv" };
-        if (dlg.ShowDialog() != true) return;
-        try { File.WriteAllText(dlg.FileName, Exporter.TableToCsv(_columns.Select(c => Loc.T(c)), _data.Rows), new UTF8Encoding(true)); _stamp.Text = $"{Loc.T("pc.saved")}: {dlg.FileName}"; }
+        var path = Dialogs.SaveFile($"PC-Care-PRO-{DateTime.Now:yyyyMMdd-HHmm}.csv", "CSV (*.csv)|*.csv");
+        if (path is null) return;
+        try { File.WriteAllText(path, Exporter.TableToCsv(_columns.Select(c => Loc.T(c)), _data.Rows), new UTF8Encoding(true)); _stamp.Text = $"{Loc.T("pc.saved")}: {path}"; }
         catch (Exception ex) { _stamp.Text = $"{Loc.T("pc.saveFail")}: {ex.Message}"; _stamp.Foreground = Ui.B("Red"); }
+    }
+}
+
+
+/// <summary>Facts about this build: version, source commit and who signed the file (if anyone).</summary>
+internal static class BuildInfo
+{
+    public static string InformationalVersion { get; } =
+        System.Reflection.Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "2.0";
+    public static string Version => InformationalVersion.Split('+')[0];
+    public static string? Commit => InformationalVersion.Contains('+') ? InformationalVersion.Split('+')[1] is { Length: >= 10 } c ? c[..10] : InformationalVersion.Split('+')[1] : null;
+
+    /// <summary>Subject of the Authenticode certificate of the running EXE, or null when the file is not signed.
+    /// This only reads the embedded signature; it is shown so an unsigned build can never look like a release.</summary>
+    public static string? Signer { get; } = ReadSigner();
+
+    static string? ReadSigner()
+    {
+        try
+        {
+            var path = Environment.ProcessPath;
+            if (path is null) return null;
+#pragma warning disable SYSLIB0057
+            using var cert = System.Security.Cryptography.X509Certificates.X509Certificate.CreateFromSignedFile(path);
+#pragma warning restore SYSLIB0057
+            return cert.Subject;
+        }
+        catch { return null; }
     }
 }

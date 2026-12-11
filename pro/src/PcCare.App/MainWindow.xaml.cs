@@ -8,7 +8,16 @@ using PcCare.Core;
 namespace PcCare.App;
 
 /// <summary>A page that loads data in the background (used by the screenshot/test mode to wait for it).</summary>
-public interface ILoadable { Task LoadAsync(); }
+public interface ILoadable
+{
+    Task LoadAsync();
+    /// <summary>The load currently running (completed task when idle).</summary>
+    Task Pending { get; }
+    /// <summary>True when the last load failed outright.</summary>
+    bool Failed { get; }
+    /// <summary>Rows or cards currently on screen.</summary>
+    int VisibleCount { get; }
+}
 
 public partial class MainWindow : Window
 {
@@ -42,9 +51,9 @@ public partial class MainWindow : Window
         {
             new("home", "g.general", "home", () => new DashboardPage(State, NavigateKey)),
             new("pc", "g.general", "cpu", () => new ComputerPage(State)),
-            new("updates", "g.updates", "update", () => new TablePage("nav.updates", "sub.updates", UpdateScanner.Columns, new[] { 2.8, 1.0, 1.1, 1.1, 1.4, 1.0, 0.8, 0.9 }, UpdateScanner.Scan, autoLoad: false)),
+            new("updates", "g.updates", "update", () => new TablePage("nav.updates", "sub.updates", UpdateScanner.Columns, new[] { 2.8, 1.0, 1.1, 1.1, 1.4, 1.0, 0.8, 0.9 }, () => UpdateScanner.Scan(Theme.WingetConsent == true), autoLoad: false, prepare: AskWingetAgreement)),
             new("drivers", "g.updates", "chip", () => new TablePage("nav.drivers", "sub.drivers", DriverInventory.Columns, new[] { 2.6, 1.1, 1.4, 1.3, 1.1, 0.7, 1.0 }, DriverInventory.Scan, autoLoad: true)),
-            new("software", "g.updates", "box", () => new TablePage("nav.software", "sub.software", InstalledPrograms.Columns, new[] { 3.0, 1.2, 1.8, 0.9, 0.8, 1.0 }, InstalledPrograms.Scan, autoLoad: true)),
+            new("software", "g.updates", "box", () => new TablePage("nav.software", "sub.software", InstalledPrograms.Columns, new[] { 3.0, 1.2, 1.8, 0.9, 0.8, 1.0, 0.7 }, InstalledPrograms.Scan, autoLoad: true)),
             new("live", "g.hardware", "activity", () => new LivePage()),
             new("energy", "g.hardware", "battery", () => new SectionsPage("nav.energy", "sub.energy", Modules.EnergySections)),
             new("storage", "g.hardware", "disk", () => new SectionsPage("nav.storage", "sub.storage", Modules.StorageSections)),
@@ -55,11 +64,58 @@ public partial class MainWindow : Window
         };
         BuildNav();
         Navigate(0);
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
+        Closed += (_, _) =>
+        {
+            Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
+            State.Cancel();
+            DisposePages();
+        };
+    }
+
+    bool _lastLight = Theme.IsLight;
+    /// <summary>"Follow Windows" really follows: when Windows switches between light and dark, so does the app.</summary>
+    void OnSystemPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (Theme.Mode != "system") return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (Theme.IsLight == _lastLight) return;
+            _lastLight = Theme.IsLight;
+            Theme.Apply(); Rebuild();
+        });
+    }
+
+    bool _askedWinget;
+    /// <summary>Asked once per session before the first update scan. Only a Yes is remembered.</summary>
+    void AskWingetAgreement()
+    {
+        if (Theme.WingetConsent == true || _askedWinget) return;
+        _askedWinget = true;
+        if (Dialogs.Confirm(Loc.T("upd.consentTitle"), Loc.T("upd.consent"))) { Theme.WingetConsent = true; ShowSaveResult(Theme.Save()); }
+    }
+
+    void ShowSaveResult(string? error)
+    {
+        if (error is null) return;
+        Foot.Text = $"{Loc.T("ui.settingsFail")}: {error}"; Foot.Foreground = (Brush)FindResource("Red");
+    }
+
+    /// <summary>Every page ever created, weakly held: the stress test counts how many are still alive.</summary>
+    readonly List<WeakReference> _everCreated = new();
+    public int LivePageObjects { get { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return _everCreated.Count(r => r.IsAlive); } }
+    public int PagesCreated => _everCreated.Count;
+
+    void DisposePages()
+    {
+        foreach (var page in _cache.Values) (page as IDisposable)?.Dispose();
+        _cache.Clear();
     }
 
     public int PageCount => _pages.Count;
     public string PageKey(int i) => _pages[i].Key;
     public UIElement? CurrentPage => _cache.TryGetValue(_current, out var p) ? p : null;
+    public UIElement? PageAt(int i) => _cache.TryGetValue(i, out var p) ? p : null;
 
     void BuildNav()
     {
@@ -86,7 +142,8 @@ public partial class MainWindow : Window
             System.Windows.Automation.AutomationProperties.SetName(item, Loc.T("nav." + p.Key));
             Nav.Items.Add(item);
         }
-        Foot.Text = "v2.0 alpha 3 · " + Loc.T("app.foot");
+        Foot.Text = "v" + BuildInfo.Version + " · " + Loc.T("app.foot");
+        Foot.Foreground = (Brush)FindResource("Muted");
         SearchHint.Text = Loc.T("ui.search");
         LangBtn.Content = Loc.Lang == "tr" ? "EN" : "TR";
         ThemeBtn.Content = $"{Loc.T("ui.theme")}: {Loc.T("theme." + Theme.Mode)}";
@@ -102,7 +159,7 @@ public partial class MainWindow : Window
         if (index < 0 || index >= _pages.Count) return;
         var item = ItemFor(index);
         if (item is not null && !ReferenceEquals(Nav.SelectedItem, item)) { Nav.SelectedItem = item; return; }
-        if (!_cache.TryGetValue(index, out var page)) { page = _pages[index].Make(); _cache[index] = page; }
+        if (!_cache.TryGetValue(index, out var page)) { page = _pages[index].Make(); _cache[index] = page; _everCreated.Add(new WeakReference(page)); }
         _current = index;
         Host.Content = page;
     }
@@ -116,15 +173,19 @@ public partial class MainWindow : Window
     void Rebuild()
     {
         int keep = Math.Max(0, _current);
-        _cache.Clear(); _current = -1;
+        DisposePages();   // old pages stop listening and stop their timers before they are dropped
+        _current = -1;
         Host.Content = null;
         Nav.SelectedItem = null;
         BuildNav();
         Navigate(keep);
     }
 
-    void Theme_Click(object sender, RoutedEventArgs e) { Theme.Mode = Theme.Next(); Theme.Apply(); Theme.Save(); Rebuild(); }
-    void Lang_Click(object sender, RoutedEventArgs e) { Loc.Lang = Loc.Lang == "tr" ? "en" : "tr"; Theme.Save(); Rebuild(); _ = State.AnalyseAsync(); }
+    void Theme_Click(object sender, RoutedEventArgs e) => SwitchTheme();
+    void Lang_Click(object sender, RoutedEventArgs e) => SwitchLanguage();
+
+    public void SwitchTheme() { Theme.Mode = Theme.Next(); _lastLight = Theme.IsLight; Theme.Apply(); var err = Theme.Save(); Rebuild(); ShowSaveResult(err); }
+    public void SwitchLanguage() { Loc.Lang = Loc.Lang == "tr" ? "en" : "tr"; var err = Theme.Save(); Rebuild(); ShowSaveResult(err); _ = State.AnalyseAsync(); }
 
     // ---- search: filters the menu; Enter opens the first match
     bool Matches(PageDef p, string q)

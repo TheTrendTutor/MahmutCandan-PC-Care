@@ -48,11 +48,30 @@ public sealed class Snapshot
     public List<InfoSection> Sections { get; } = new();
 }
 
+/// <summary>Outcome of one data source inside a scan (for example WinGet, Windows Update).</summary>
+public sealed record SourceStatus(string Name, OpStatus Status, string Message);
+
 /// <summary>A scanned table (drivers, programs, updates) with the time and outcome of the scan.</summary>
 public sealed class TableResult
 {
     public List<string[]> Rows { get; } = new();
+    /// <summary>Parallel to Rows: a stable identity for the row (package id, update id + revision) or empty.</summary>
+    public List<string> RowIds { get; } = new();
     public List<string> Notes { get; } = new();
+    /// <summary>Per-source outcome. "Found nothing" and "could not ask" are different statuses.</summary>
+    public List<SourceStatus> Sources { get; } = new();
     public OpStatus Status { get; set; } = OpStatus.Succeeded;
     public DateTime ScannedAt { get; set; } = DateTime.Now;
+
+    public void AddRow(string id, params string[] cells) { Rows.Add(cells); RowIds.Add(id); }
+
+    /// <summary>Overall status from the sources: all good, some failed, or nothing could be asked.</summary>
+    public static OpStatus Combine(IReadOnlyCollection<SourceStatus> sources)
+    {
+        if (sources.Count == 0) return OpStatus.Unknown;
+        int ok = sources.Count(s => s.Status == OpStatus.Succeeded);
+        if (ok == sources.Count) return OpStatus.Succeeded;
+        if (ok > 0 || sources.Any(s => s.Status == OpStatus.PartiallySucceeded)) return OpStatus.PartiallySucceeded;
+        return sources.All(s => s.Status == OpStatus.NotSupported) ? OpStatus.NotSupported : OpStatus.Failed;
+    }
 }

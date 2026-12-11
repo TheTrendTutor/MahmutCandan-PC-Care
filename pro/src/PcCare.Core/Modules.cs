@@ -19,28 +19,24 @@ public static class Modules
         catch { return null; }
     }
 
-    /// <summary>Third-party antivirus products registered with Windows Security Center (client editions only).</summary>
-    public static List<string>? AntivirusProducts(out WmiStatus status)
-    {
-        var rows = Wmi.Query(@"root\SecurityCenter2", "AntiVirusProduct", null, out status);
-        return rows?.Select(r => r.Str("displayName")).Where(n => n is not null).Select(n => n!).Distinct().ToList();
-    }
-
     public static List<InfoItem> SecurityItems()
     {
         var list = new List<InfoItem>();
         // Defender: "off", "replaced by another antivirus" and "could not be read" are three different answers.
         var def = Wmi.Query(@"root\Microsoft\Windows\Defender", "MSFT_MpComputerStatus", null, out var defStatus)?.FirstOrDefault();
-        var av = AntivirusProducts(out var avStatus);
+        var av = HealthCollector.AntivirusProducts(out var avStatus);
+        int? sigAge = def?.Date("AntivirusSignatureLastUpdated") is DateTime upd ? Math.Max(0, (int)(DateTime.Now - upd).TotalDays) : null;
+        var (active, source, _) = HealthCollector.DecideProtection(def?.Flag("AntivirusEnabled"), def?.Flag("RealTimeProtectionEnabled"), sigAge, av);
+        // One explicit line: is anything protecting this PC, and who says so.
+        list.Add(Item(Loc.T("l.protection"), active is null ? null : (active.Value ? $"{Loc.T("on")} · {source}" : Loc.T("off")), missing: defStatus == WmiStatus.AccessDenied ? InfoState.AccessDenied : InfoState.Unknown));
         if (def is null) list.Add(Item(Loc.T("l.defender"), null, missing: defStatus.ToInfoState()));
         else if (def.Flag("AntivirusEnabled") == true)
         {
             list.Add(Item(Loc.T("l.defender"), Loc.OnOff(def.Flag("RealTimeProtectionEnabled"))));
-            var upd = def.Date("AntivirusSignatureLastUpdated");
-            list.Add(Item(Loc.T("l.sig"), upd is null ? null : $"{Math.Max(0, (int)(DateTime.Now - upd.Value).TotalDays)} {Loc.T("d.daysOld")}"));
+            list.Add(Item(Loc.T("l.sig"), sigAge is null ? null : $"{sigAge} {Loc.T("d.daysOld")}"));
         }
         else list.Add(Item(Loc.T("l.defender"), Loc.T("sec.defPassive")));
-        if (av is not null) list.Add(Item(Loc.T("l.avProducts"), av.Count == 0 ? Loc.T("none") : string.Join(", ", av)));
+        if (av is not null) list.Add(Item(Loc.T("l.avProducts"), av.Count == 0 ? Loc.T("none") : string.Join(", ", av.Select(p => p.Name + " (" + (p.Enabled is null ? Loc.T("unknown") : Loc.OnOff(p.Enabled)) + ")"))));
         else if (avStatus != WmiStatus.NotFound) list.Add(Item(Loc.T("l.avProducts"), null, missing: avStatus.ToInfoState()));
 
         var fw = Wmi.Query(@"root\StandardCimv2", "MSFT_NetFirewallProfile", null, out var fwStatus);
@@ -94,17 +90,17 @@ public static class Modules
     {
         var list = new List<InfoSection>();
         var power = Power.Read();
-        var bat = Inventory.ReadBattery();
+        var bat = Battery.Read();
         var gen = new InfoSection("power", Loc.T("s.power"));
         gen.Add(Loc.T("l.powerSource"), power.Source switch { PowerSource.Ac => Loc.T("p.ac"), PowerSource.Battery => Loc.T("p.battery"), _ => null });
         var plan = ActivePowerPlan(out var planState);
         gen.Add(Loc.T("l.powerPlan"), plan, whenMissing: planState);
-        gen.Add(Loc.T("s.battery"), bat is null ? Loc.T("p.nobattery") : Loc.T("yes"));
+        gen.Add(Loc.T("s.battery"), bat.Presence switch { BatteryPresence.Present => Loc.T("yes"), BatteryPresence.Absent => Loc.T("p.nobattery"), _ => null });
         list.Add(gen);
-        if (bat is not null)
+        if (bat.Presence == BatteryPresence.Present)
         {
             var b = new InfoSection("battery", Loc.T("s.battery"));
-            Inventory.AddBatteryItems(b, bat);
+            Battery.AddItems(b, bat);
             b.Add(Loc.T("l.note"), Loc.T("p.estimate"));
             list.Add(b);
         }

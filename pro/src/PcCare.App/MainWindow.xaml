@@ -12,9 +12,9 @@
     <Border Background="{DynamicResource Side}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
       <DockPanel Margin="14,20,14,12" LastChildFill="True">
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,10">
-          <Image Source="logo.png" Width="44" Height="44" RenderOptions.BitmapScalingMode="HighQuality"/>
-          <StackPanel Margin="11,3,0,0">
-            <TextBlock Text="MahmutCandan" FontWeight="Bold"/>
+          <Image Source="logo.png" Width="60" Height="60" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+            <TextBlock Text="MahmutCandan" FontWeight="Bold" FontSize="15"/>
             <TextBlock Text="PC CARE / PRO" FontSize="10" Foreground="{DynamicResource Mint}" Margin="0,3,0,0"/>
           </StackPanel>
         </StackPanel>

@@ -7,20 +7,15 @@ public static class Inventory
 {
     const string Cim = @"root\cimv2";
 
-    public static Snapshot Collect()
+    public static Snapshot Collect(CancellationToken ct = default)
     {
         var snap = new Snapshot();
-        Safe(() => Computer(snap));
-        Safe(() => Board(snap));
-        Safe(() => Cpu(snap));
-        Safe(() => Gpu(snap));
-        Safe(() => Ram(snap));
-        Safe(() => Storage(snap));
-        Safe(() => Display(snap));
-        Safe(() => Network(snap));
-        Safe(() => Battery(snap));
-        Safe(() => Os(snap));
-        Safe(() => Security(snap));
+        var steps = new Action<Snapshot>[] { Computer, Board, Cpu, Gpu, Ram, Storage, Display, Network, Battery, Os, Security };
+        foreach (var step in steps)
+        {
+            ct.ThrowIfCancellationRequested();   // between sections, so a cancelled or timed-out analysis stops promptly
+            Safe(() => step(snap));
+        }
         return snap;
     }
 
@@ -145,12 +140,24 @@ public static class Inventory
         var sec = Section(s, "gpu");
         var rows = Wmi.Query(Cim, "Win32_VideoController");
         if (rows is null) { sec.Add(Loc.T("l.model"), null); return; }
+        var dxgi = Dxgi.Adapters();
         foreach (var g in rows)
         {
             var name = g.Str("Name");
             if (name is not null) s.Gpus.Add(name);
             sec.Add(Loc.T("l.model"), name);
-            sec.Add(Loc.T("l.vram"), Fmt.Bytes(VideoMemory(name, g.Str("PNPDeviceID"), g.Num("AdapterRAM"))));
+            var dx = dxgi is null ? null : Dxgi.Match(dxgi, g.Str("PNPDeviceID"), name);
+            if (dx is not null)
+            {
+                // DirectX figures: 64-bit, and dedicated memory is kept apart from memory borrowed from system RAM.
+                sec.Add(Loc.T("l.vramDedicated"), dx.DedicatedVideoMemory == 0 ? Loc.T("gpu.noDedicated") : Fmt.Bytes(dx.DedicatedVideoMemory) + " (DXGI)");
+                sec.Add(Loc.T("l.vramShared"), Fmt.Bytes(dx.SharedSystemMemory) + " (DXGI)");
+            }
+            else
+            {
+                var reg = VideoMemory(name, g.Str("PNPDeviceID"), g.Num("AdapterRAM"));
+                sec.Add(Loc.T("l.vram"), reg is null ? null : Fmt.Bytes(reg) + " (" + Loc.T("gpu.lowConfidence") + ")");
+            }
             sec.Add(Loc.T("l.driver"), g.Str("DriverVersion"));
             sec.Add(Loc.T("l.driverDate"), Fmt.Date(g.Date("DriverDate")));
             var w = g.Num("CurrentHorizontalResolution"); var h = g.Num("CurrentVerticalResolution"); var hz = g.Num("CurrentRefreshRate");
@@ -285,57 +292,32 @@ public static class Inventory
         }
     }
 
-    public sealed record BatteryInfo(int? ChargePercent, PowerStatus Power, ulong? DesignMwh, ulong? FullMwh, ulong? Cycles, int? MinutesToFull = null)
-    {
-        /// <summary>Unknown when the design capacity is missing or zero; never above 100.</summary>
-        public int? HealthPercent => DesignMwh is null or 0 || FullMwh is null or 0 ? null : (int)Math.Min(100, Math.Round(FullMwh.Value * 100.0 / DesignMwh.Value));
-    }
-
-    /// <summary>Returns null when the device has no battery.</summary>
-    public static BatteryInfo? ReadBattery()
-    {
-        var b = Wmi.Query(Cim, "Win32_Battery")?.FirstOrDefault();
-        if (b is null) return null;
-        var power = Power.Read();
-        var full = Wmi.Query(@"root\wmi", "BatteryFullChargedCapacity")?.FirstOrDefault()?.Num("FullChargedCapacity");
-        var design = Wmi.Query(@"root\wmi", "BatteryStaticData")?.FirstOrDefault()?.Num("DesignedCapacity");
-        var cycles = Wmi.Query(@"root\wmi", "BatteryCycleCount")?.FirstOrDefault()?.Num("CycleCount");
-        int? pct = power.Percent ?? (b.Num("EstimatedChargeRemaining") is ulong c && c <= 100 ? (int)c : null);
-        // Win32_Battery.TimeToFullCharge is in minutes; firmware often reports a huge sentinel when it does not know.
-        var ttf = b.Num("TimeToFullCharge");
-        int? toFull = power.Charge == ChargeState.Charging && ttf is > 0 and < 1440 ? (int)ttf.Value : null;
-        return new BatteryInfo(pct, power, design is 0 ? null : design, full is 0 ? null : full, cycles is 0 ? null : cycles, toFull);
-    }
-
-    public static void AddBatteryItems(InfoSection sec, BatteryInfo bat)
-    {
-        sec.Add(Loc.T("l.charge"), bat.ChargePercent is null ? null : "%" + bat.ChargePercent);
-        sec.Add(Loc.T("l.batStatus"), bat.Power.Charge == ChargeState.Unknown ? null : Power.ChargeText(bat.Power.Charge));
-        if (bat.Power.Charge == ChargeState.Discharging) sec.Add(Loc.T("l.remaining"), Power.Duration(bat.Power.Remaining));
-        if (bat.Power.Charge == ChargeState.Charging) sec.Add(Loc.T("l.toFull"), bat.MinutesToFull is null ? null : Power.Duration(TimeSpan.FromMinutes(bat.MinutesToFull.Value)));
-        sec.Add(Loc.T("l.design"), bat.DesignMwh is null ? null : (bat.DesignMwh.Value / 1000.0).ToString("0.#") + " Wh");
-        sec.Add(Loc.T("l.full"), bat.FullMwh is null ? null : (bat.FullMwh.Value / 1000.0).ToString("0.#") + " Wh");
-        sec.Add(Loc.T("l.batHealth"), bat.HealthPercent is null ? null : "%" + bat.HealthPercent);
-        sec.Add(Loc.T("l.cycles"), bat.Cycles?.ToString());
-    }
-
     static void Battery(Snapshot s)
     {
-        var bat = ReadBattery();
-        s.HasBattery = bat is not null;
-        if (bat is null) return;   // desktops: no battery section at all
-        AddBatteryItems(Section(s, "battery"), bat);
+        var bat = PcCare.Core.Battery.Read();
+        s.HasBattery = bat.Presence == BatteryPresence.Present;
+        if (bat.Presence == BatteryPresence.Absent) return;   // desktops: no battery section at all
+        var sec = Section(s, "battery");
+        if (bat.Presence == BatteryPresence.Unknown) { sec.Add(Loc.T("s.battery"), null); return; }
+        PcCare.Core.Battery.AddItems(sec, bat);
     }
 
-    public static bool PendingReboot()
+    /// <summary>True/false when the registry could be read, null when it could not (never "false" on error).
+    /// Indicators: component servicing, Windows Update, and the update-installer flag. PendingFileRenameOperations is
+    /// deliberately not used: ordinary program updates set it constantly, so it would report a restart almost always.</summary>
+    public static bool? PendingReboot()
     {
         try
         {
             using var a = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending");
             using var b = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired");
-            return a is not null || b is not null;
+            using var c = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Updates");
+            bool volatileFlag = c?.GetValue("UpdateExeVolatile") is object v && Convert.ToInt32(v) != 0;
+            using var probe = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion");
+            if (probe is null) return null;   // the hive itself is unreadable: no basis for an answer
+            return a is not null || b is not null || volatileFlag;
         }
-        catch { return false; }
+        catch { return null; }
     }
 
     static void Os(Snapshot s)

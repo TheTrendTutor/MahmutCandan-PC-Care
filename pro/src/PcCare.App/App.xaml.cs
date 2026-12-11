@@ -12,33 +12,38 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var args = e.Args;
-        Theme.Load();
-        for (int i = 0; i < args.Length - 1; i++)
-        {
-            if (args[i] == "--lang") Loc.Lang = args[i + 1] == "tr" ? "tr" : "en";
-            if (args[i] == "--theme" && args[i + 1] is ("dark" or "light" or "system")) Theme.Mode = args[i + 1];
-        }
+        string? Arg(string name) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+        bool testMode = args.Any(a => a is "--screenshot" or "--uitest" or "--stress");
+        if (testMode) Theme.Persist = false;   // automated runs never read or change a user's settings
+        else Theme.Load();
+        if (Arg("--lang") is string lang) Loc.Lang = lang == "tr" ? "tr" : "en";
+        if (Arg("--theme") is "dark" or "light" or "system") Theme.Mode = Arg("--theme")!;
         Theme.Apply();
-        int shot = Array.IndexOf(args, "--screenshot");
-        if (shot >= 0 && shot + 1 < args.Length) { await ScreenshotsAsync(args[shot + 1], args.Contains("--quick")); return; }
+        if (Arg("--screenshot") is string shotDir) { await ScreenshotsAsync(shotDir, args.Contains("--quick")); return; }
+        if (Arg("--uitest") is string uiDir) { await SelfTest.ButtonsAsync(this, uiDir); return; }
+        if (Arg("--stress") is string stressDir) { await SelfTest.StressAsync(this, stressDir); return; }
         var w = new MainWindow();
         MainWindow = w;
         w.Show();
         _ = w.State.AnalyseAsync();
     }
 
-    /// <summary>Test mode used by CI: opens every page, waits for its real data and renders it to a PNG.</summary>
+    /// <summary>Test mode used by CI: opens every page, waits for its real data and renders it to a PNG.
+    /// Exit code: 0 = every page loaded, 3 = a page timed out or failed, 1/2 = the run itself crashed.</summary>
     async Task ScreenshotsAsync(string dir, bool quick)
     {
         var log = new List<string>();
+        int bad = 0;
         try
         {
             Directory.CreateDirectory(dir);
             DispatcherUnhandledException += (_, ev) => { File.WriteAllText(Path.Combine(dir, "error.txt"), ev.Exception.ToString()); ev.Handled = true; Shutdown(2); };
+            Dialogs.Confirm = (_, _) => true;   // CI machine: the WinGet agreement is accepted for the test, and logged below
             var w = new MainWindow { Width = 1366, Height = 768, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
             MainWindow = w;
             w.Show();
             await w.State.AnalyseAsync();
+            if (w.State.LastError is not null) { bad++; log.Add("ANALYSIS-ERROR " + w.State.LastError); }
             string tag = $"{Loc.Lang}-{(Theme.IsLight ? "light" : "dark")}";
             for (int i = 0; i < w.PageCount; i++)
             {
@@ -49,7 +54,8 @@ public partial class App : Application
                 if (w.CurrentPage is ILoadable l && !quick)
                 {
                     var load = l.LoadAsync();
-                    state = await Task.WhenAny(load, Task.Delay(240000)) == load ? "loaded" : "TIMEOUT";
+                    state = await Task.WhenAny(load, Task.Delay(240000)) == load ? (l.Failed ? "FAILED" : "loaded") : "TIMEOUT";
+                    if (state != "loaded") bad++;
                 }
                 await Task.Delay(w.PageKey(i) is "home" or "live" ? 4500 : 600);   // let the live charts collect samples
                 w.UpdateLayout();
@@ -61,9 +67,10 @@ public partial class App : Application
                 using (var fs = File.Create(Path.Combine(dir, $"{i + 1:00}-{w.PageKey(i)}-{tag}.png"))) enc.Save(fs);
                 log.Add($"{w.PageKey(i),-10} {state,-8} {sw.Elapsed.TotalSeconds,6:0.0}s  {(w.CurrentPage as IReportsStatus)?.StatusLine}");
             }
-            log.Insert(0, $"pages={w.PageCount} lang={Loc.Lang} theme={(Theme.IsLight ? "light" : "dark")} health={w.State.Health?.Overall?.ToString() ?? "unknown"} coverage={w.State.Health?.Measured}/{w.State.Health?.Total}");
-            File.WriteAllLines(Path.Combine(dir, $"ok-{tag}.txt"), log);
-            Shutdown(0);
+            log.Insert(0, $"result={(bad == 0 ? "OK" : "FAILED")} bad={bad} version={BuildInfo.InformationalVersion} pages={w.PageCount} lang={Loc.Lang} theme={(Theme.IsLight ? "light" : "dark")} health={w.State.Health?.Overall?.ToString() ?? "unknown"} coverage={w.State.Health?.Measured}/{w.State.Health?.Total}");
+            // The file is named after the outcome, so a failed run can never leave an "ok" file behind.
+            File.WriteAllLines(Path.Combine(dir, $"{(bad == 0 ? "ok" : "FAILED")}-{tag}.txt"), log);
+            Shutdown(bad == 0 ? 0 : 3);
         }
         catch (Exception ex)
         {

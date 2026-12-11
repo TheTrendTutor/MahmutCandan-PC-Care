@@ -44,7 +44,12 @@ internal static class Theme
 
     public static string Next() => Mode switch { "dark" => "light", "light" => "system", _ => "dark" };
 
-    // ---- settings (theme and language only)
+    // ---- settings: theme, language and the WinGet agreement answer. Nothing else is stored.
+    /// <summary>Null = not asked yet. True/false = the user's answer to the WinGet source agreements.</summary>
+    public static bool? WingetConsent { get; set; }
+    /// <summary>Switched off in the automated test modes so tests never change a user's settings.</summary>
+    public static bool Persist { get; set; } = true;
+
     static string SettingsPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MahmutCandan PC Care PRO", "settings.json");
 
     public static void Load()
@@ -55,17 +60,25 @@ internal static class Theme
             using var doc = JsonDocument.Parse(File.ReadAllText(SettingsPath));
             if (doc.RootElement.TryGetProperty("theme", out var t) && t.GetString() is ("dark" or "light" or "system")) Mode = t.GetString()!;
             if (doc.RootElement.TryGetProperty("lang", out var l) && l.GetString() is ("tr" or "en")) Loc.Lang = l.GetString()!;
+            if (doc.RootElement.TryGetProperty("wingetConsent", out var w) && w.ValueKind is (JsonValueKind.True or JsonValueKind.False)) WingetConsent = w.GetBoolean();
         }
-        catch { }
+        catch { /* a damaged settings file means defaults, never a crash */ }
     }
 
-    public static void Save()
+    /// <summary>Writes to a temporary file and swaps it in, so a crash or power cut cannot leave half a file.
+    /// Returns null on success, otherwise the reason (shown to the user).</summary>
+    public static string? Save()
     {
+        if (!Persist) return null;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new { theme = Mode, lang = Loc.Lang }));
+            var dir = Path.GetDirectoryName(SettingsPath)!;
+            Directory.CreateDirectory(dir);
+            var tmp = SettingsPath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new { theme = Mode, lang = Loc.Lang, wingetConsent = WingetConsent }));
+            File.Move(tmp, SettingsPath, overwrite: true);
+            return null;
         }
-        catch { }
+        catch (Exception ex) { return ex.Message; }
     }
 }

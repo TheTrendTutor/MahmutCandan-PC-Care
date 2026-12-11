@@ -174,6 +174,29 @@ public static class Loc
         ["kw.security"] = ("güvenlik defender antivirüs güvenlik duvarı tpm secure boot uac", "security defender antivirus firewall tpm secure boot uac"),
         ["kw.tools"] = ("windows araçları görev yöneticisi aygıt yöneticisi olay görüntüleyicisi denetim masası", "windows tools task manager device manager event viewer control panel"),
         ["kw.about"] = ("hakkında sürüm gizlilik", "about version privacy"),
+
+        // ---- 2.0 alpha 4
+        ["f.protUnknown"] = ("Antivirüs korumasının çalıştığı doğrulanamadı; güvenlik puanı verilmedi.", "Could not verify that antivirus protection is running; no security score is given."),
+        ["l.protection"] = ("Antivirüs koruması", "Antivirus protection"),
+        ["l.vramDedicated"] = ("Ayrılmış ekran belleği", "Dedicated video memory"), ["l.vramShared"] = ("Paylaşılan bellek (sistem RAM'inden)", "Shared memory (from system RAM)"),
+        ["gpu.noDedicated"] = ("Yok (sistem belleğini kullanır)", "None (uses system memory)"), ["gpu.lowConfidence"] = ("kayıt defteri; DirectX doğrulayamadı", "registry; not confirmed by DirectX"),
+        ["c.arch"] = ("Mimari", "Architecture"),
+        ["src.registry"] = ("Kaldırma kayıtları", "Uninstall records"), ["src.drivers"] = ("Sürücü listesi", "Driver list"), ["src.problems"] = ("Sorunlu aygıtlar", "Problem devices"),
+        ["sw.unreadable"] = ("kayıt okunamadı", "record(s) could not be read"), ["sw.unreadableAll"] = ("Kaldırma kayıtları okunamadı", "The uninstall records could not be read"),
+        ["sw.records"] = ("kayıt", "records"),
+        ["upd.wingetFailed"] = ("WinGet hata verdi, kod", "WinGet failed, code"),
+        ["upd.agreementHint"] = ("WinGet kaynak sözleşmeleri kabul edilmediği için reddetmiş olabilir.", "WinGet may have refused because its source agreements were not accepted."),
+        ["upd.wuCode"] = ("sonuç kodu", "result code"), ["upd.wuWarnings"] = ("uyarı", "warning(s)"),
+        ["upd.consentTitle"] = ("WinGet kaynak sözleşmeleri", "WinGet source agreements"),
+        ["upd.consent"] = ("Program güncellemelerini listelemek için WinGet, kaynaklarının (winget ve Microsoft Store) kullanım koşullarını kabul etmenizi ister. Microsoft Store kaynağı, çalışmak için bilgisayarınızın 2 harfli bölge kodunu Microsoft'a gönderir.\n\nKoşullar: https://aka.ms/microsoft-store-terms-of-transaction\n\nKabul ediyor musunuz? Hayır derseniz WinGet sözleşme kabul edilmeden sorgulanır ve reddedebilir.", "To list app updates, WinGet asks you to accept the terms of its sources (winget and Microsoft Store). The Microsoft Store source sends your PC's 2-letter region code to Microsoft in order to work.\n\nTerms: https://aka.ms/microsoft-store-terms-of-transaction\n\nDo you accept? If you choose No, WinGet is queried without accepting and may refuse."),
+        ["st.Cancelled"] = ("İptal edildi", "Cancelled"), ["st.Unknown"] = ("Bilinmiyor", "Unknown"), ["st.Pending"] = ("Bekliyor", "Pending"), ["st.Running"] = ("Çalışıyor", "Running"),
+        ["st.RestartRequired"] = ("Yeniden başlatma gerekiyor", "Restart required"),
+        ["home.failed"] = ("Analiz tamamlanamadı", "The analysis could not be completed"), ["home.timeout"] = ("Analiz zaman sınırını aştı", "The analysis exceeded its time limit"),
+        ["home.retry"] = ("Yeniden dene", "Try again"), ["home.capped"] = ("Kritik bulgu nedeniyle genel puan sınırlandı.", "The overall score is limited because of a critical finding."),
+        ["live.measuring"] = ("ölçülüyor...", "measuring..."), ["live.noNet"] = ("Etkin ağ bağlantısı yok", "No active network connection"), ["live.stale"] = ("okunamıyor", "cannot be read"),
+        ["about.unsigned"] = ("İMZASIZ GELİŞTİRME SÜRÜMÜ: bu dosya dijital olarak imzalanmamıştır. Yalnızca deneme içindir.", "UNSIGNED DEVELOPMENT BUILD: this file is not digitally signed. For testing only."),
+        ["about.signed"] = ("Dijital imza", "Digital signature"), ["about.commit"] = ("Kaynak kodu", "Source commit"),
+        ["ui.settingsFail"] = ("Ayarlar kaydedilemedi", "Settings could not be saved"),
     };
 
     public static string T(string key) => Map.TryGetValue(key, out var v) ? (Lang == "tr" ? v.tr : v.en) : key;
