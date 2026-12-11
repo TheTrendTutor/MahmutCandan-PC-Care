@@ -1,5 +1,5 @@
 MahmutCandan PC Care - test run
-Date (UTC): 2026-12-11 08:00
+Date (UTC): 2026-12-11 08:04
 OS: Microsoft Windows Server 2025 Datacenter 10.0.26100 | PowerShell 5.1.26100.33822 | Culture en-US
 Administrator: True
 
@@ -51,9 +51,9 @@ PASS  text table available to tasks
 PASS  JobInfo runs (lines: 13, errors: 0)
         | Computer: runnervmadfh8
         | Operating system: Microsoft Windows Server 2025 Datacenter (10.0.26100)
-        | CPU: INTEL(R) XEON(R) PLATINUM 8573C
+        | CPU: AMD EPYC 9V45 96-Core Processor
         | RAM: 16 GB  (free: 13 GB)
-        | Uptime: 0d 0h 4m
+        | Uptime: 0d 0h 3m
         | Disk C:  25.9 / 149.9 GB free (17%)
         | Disk D:  219.9 / 220 GB free (100%)
         | Windows Defender: On
@@ -65,8 +65,8 @@ PASS  JobInfo runs (lines: 13, errors: 0)
 PASS  JobHealth runs (lines: 16, errors: 0)
         | [?]  Free disk space C: %17
         | [OK] Free disk space D: %100
-        | [OK] Disk health: Healthy (Virtual_Disk NVME Premium)
         | [OK] Disk health: Healthy (Microsoft NVMe Direct Disk v2)
+        | [OK] Disk health: Healthy (Virtual_Disk NVME Premium)
         | [OK] Uptime (days): 0
         | [OK] RAM usage: %19
         | [!!] Real-time protection: OFF
@@ -78,13 +78,13 @@ PASS  JobHealth runs (lines: 16, errors: 0)
         | 
         | HEALTH SCORE: 80 / 100
 PASS  JobCrash runs (lines: 16, errors: 0)
-        | Last boot: 2026-12-11 07:56
+        | Last boot: 2026-12-11 08:01
         | 
         | == Unexpected shutdowns (last 14 days) ==
         |   [OK] No unexpected shutdown recorded in the last 14 days.
         | 
         | == Disk errors ==
-        |   2026-12-11 07:56  [volmgr 46]  Crash dump initialization failed!
+        |   2026-12-11 08:01  [volmgr 46]  Crash dump initialization failed!
         | 
         | == Crash dump files ==
         |   -
@@ -94,10 +94,10 @@ PASS  JobCrash runs (lines: 16, errors: 0)
         |   [?] Driver is older than 6 months; updating is recommended.
 PASS  JobDisk runs (lines: 5, errors: 0)
         | Physical disks:
-        |   Virtual_Disk NVME Premium | SSD | 150 GB | Health: Healthy
-        |       Temperature: 50 C
         |   Microsoft NVMe Direct Disk v2 | SSD | 220 GB | Health: Healthy
         |       Temperature: 72 C
+        |   Virtual_Disk NVME Premium | SSD | 150 GB | Health: Healthy
+        |       Temperature: 50 C
 PASS  JobTrace runs (lines: 22, errors: 0)
         | [!!] suspicious   [?] check   [OK] normal
         | 
@@ -110,7 +110,7 @@ PASS  JobTrace runs (lines: 22, errors: 0)
         |   [OK] Nothing suspicious.
         | 
         | == Hosts file ==
-        |   [!!] 10.1.0.11 runnervmadfh8.zsppquvulbwebknh1duvy0wt2d.gx.internal.cloudapp.net runnervmadfh8   (REDIRECT (suspicious if you did not add it))
+        |   [!!] 10.1.0.22 runnervmadfh8.igm4gz5org5etoqy5ihdkhnimf.gx.internal.cloudapp.net runnervmadfh8   (REDIRECT (suspicious if you did not add it))
         | 
         | == Proxy setting ==
 PASS  JobHistory runs (lines: 1, errors: 0)
