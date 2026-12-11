@@ -1,5 +1,8 @@
 # Değişiklik günlüğü
 
+## PRO 2.0.0-alpha.3 — 2026-12-11 (dev/v2.0)
+- Uygulama ikonu, kurulum ikonu ve menüdeki logo Mahmut Candan'ın kişisel MC logosuyla değiştirildi. Başka değişiklik yok.
+
 ## PRO 2.0.0-alpha.2 — 2026-12-11 (dev/v2.0)
 Bağımsız denetimin P0/P1 bulguları ve ilk P2 adımı. Hâlâ yalnızca salt okunur.
 

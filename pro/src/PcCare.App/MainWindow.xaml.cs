@@ -86,7 +86,7 @@ public partial class MainWindow : Window
             System.Windows.Automation.AutomationProperties.SetName(item, Loc.T("nav." + p.Key));
             Nav.Items.Add(item);
         }
-        Foot.Text = "v2.0 alpha 2 · " + Loc.T("app.foot");
+        Foot.Text = "v2.0 alpha 3 · " + Loc.T("app.foot");
         SearchHint.Text = Loc.T("ui.search");
         LangBtn.Content = Loc.Lang == "tr" ? "EN" : "TR";
         ThemeBtn.Content = $"{Loc.T("ui.theme")}: {Loc.T("theme." + Theme.Mode)}";
