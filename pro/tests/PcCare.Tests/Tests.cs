@@ -975,3 +975,118 @@ public class IsolationTests
         finally { Wmi.TestProvider = null; }
     }
 }
+
+
+// ============================ alpha.5.1: found on real hardware + licence, startup, crash history ============================
+public class RealHardwareFixTests
+{
+    public RealHardwareFixTests() { Loc.Lang = "en"; }
+
+    [Theory]
+    [InlineData("Not Applicable", true)] [InlineData("To be filled by O.E.M.", true)] [InlineData("Default string", true)] [InlineData("", true)] [InlineData(null, true)]
+    [InlineData("ABRA A7 V15.4", false)] [InlineData("MONSTER", false)]
+    public void FirmwarePlaceholdersAreNotShownAsValues(string? v, bool placeholder) => Assert.Equal(placeholder, Inventory.IsPlaceholder(v));
+
+    [Fact] public void RunningHypervisorMeansVirtualisationIsOn()
+    {
+        Assert.Equal("Yes (in use by the hypervisor)", Inventory.VirtualizationText(false, true));   // seen on a real laptop: firmware flag "No" while the hypervisor ran
+        Assert.Equal("No", Inventory.VirtualizationText(false, false));
+        Assert.Equal("Yes", Inventory.VirtualizationText(true, false));
+        Assert.Equal("Unknown", Inventory.VirtualizationText(null, null));
+    }
+
+    [Theory]
+    [InlineData("\\\\PC\\root\\cimv2:Win32_LogicalDisk.DeviceID=\"C:\"", "C:")] [InlineData("Win32_LogicalDisk.DeviceID=\"d:\"", "D:")] [InlineData("something else", null)] [InlineData(null, null)]
+    public void DriveLetterIsReadFromAPartitionLink(string? reference, string? letter) => Assert.Equal(letter, Inventory.LetterFromReference(reference));
+
+    [Fact] public void PhysicalVolumesAreFoundOnARealMachine()
+    {
+        var set = Inventory.PhysicalVolumeLetters();
+        if (set is null) return;                      // association not available: everything is treated as physical
+        Assert.Contains(Path.GetPathRoot(Environment.SystemDirectory)![..2].ToUpperInvariant(), set);
+    }
+
+    [Fact] public void ActivePowerPlanIsReadableWithoutAdministratorRights() => Assert.False(string.IsNullOrWhiteSpace(Modules.ActivePowerPlan(out _)));
+
+    // ---- Windows licence
+    static WindowsLicence L(int? status, string? desc, GenuineState g, long? grace = 0, string? kms = null) => new(status, desc, "ABCDE", grace, g, true, kms, "Windows");
+
+    [Theory]
+    [InlineData("Windows(R) Operating System, OEM_DM channel", LicenceChannel.OemDigital)] [InlineData("Windows(R) Operating System, RETAIL channel", LicenceChannel.Retail)]
+    [InlineData("Windows(R) Operating System, VOLUME_KMSCLIENT channel", LicenceChannel.VolumeKmsClient)] [InlineData("Windows(R) Operating System, VOLUME_MAK channel", LicenceChannel.VolumeMak)]
+    [InlineData("Windows(R) Operating System, OEM_SLP channel", LicenceChannel.OemSlp)] [InlineData("something new", LicenceChannel.Other)] [InlineData(null, LicenceChannel.Unknown)]
+    public void LicenceChannelIsReadFromWindowsDescription(string? d, LicenceChannel expected) => Assert.Equal(expected, Licensing.Channel(d));
+
+    [Fact] public void LicenceVerdicts()
+    {
+        Assert.Equal(LicenceVerdict.Genuine, Licensing.Assess(L(1, "OEM_DM channel", GenuineState.Genuine)));
+        Assert.Equal(LicenceVerdict.Genuine, Licensing.Assess(L(1, "RETAIL channel", GenuineState.Genuine)));
+        Assert.Equal(LicenceVerdict.GenuineVolume, Licensing.Assess(L(1, "VOLUME_KMSCLIENT channel", GenuineState.Genuine, 250000, "kms.example")));
+        Assert.Equal(LicenceVerdict.NotActivated, Licensing.Assess(L(0, "RETAIL channel", GenuineState.InvalidLicense == GenuineState.Genuine ? GenuineState.Genuine : GenuineState.Unknown)));
+        Assert.Equal(LicenceVerdict.NotActivated, Licensing.Assess(L(5, "RETAIL channel", GenuineState.Unknown)));
+        Assert.Equal(LicenceVerdict.Grace, Licensing.Assess(L(2, "RETAIL channel", GenuineState.Unknown, 40000)));
+        Assert.Equal(LicenceVerdict.NotGenuine, Licensing.Assess(L(4, "RETAIL channel", GenuineState.Unknown)));
+        // Windows' own "tampered / invalid" wins even when the status says activated
+        Assert.Equal(LicenceVerdict.NotGenuine, Licensing.Assess(L(1, "RETAIL channel", GenuineState.Tampered)));
+        Assert.Equal(LicenceVerdict.NotGenuine, Licensing.Assess(L(1, "OEM_DM channel", GenuineState.InvalidLicense)));
+        // activated but Windows did not confirm "genuine": no verdict is invented
+        Assert.Equal(LicenceVerdict.Unknown, Licensing.Assess(L(1, "RETAIL channel", GenuineState.Unknown)));
+        Assert.Equal(LicenceVerdict.Unknown, Licensing.Assess(L(null, null, GenuineState.Unknown)));
+    }
+
+    [Theory] [InlineData("127.0.0.1", true)] [InlineData("127.0.0.2", true)] [InlineData("localhost", true)] [InlineData("kms.contoso.com", false)] [InlineData(null, false)]
+    public void LocalKmsServerIsRecognised(string? host, bool local) => Assert.Equal(local, Licensing.IsLoopbackHost(host));
+
+    [Fact] public void LicenceSectionNeverContainsAFullKeyAndHasTextForEverything()
+    {
+        var sec = Licensing.Section(out _);
+        Assert.NotEmpty(sec.Items);
+        Assert.DoesNotContain(sec.Items, i => i.Value is not null && System.Text.RegularExpressions.Regex.IsMatch(i.Value, @"[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}-[A-Z0-9]{5}"));
+        foreach (var v in Enum.GetNames<LicenceVerdict>().Where(v => v != "Unknown")) Assert.True(Loc.Has("lic." + v), v);
+        foreach (var c in Enum.GetNames<LicenceChannel>().Where(c => c != "Unknown")) Assert.True(Loc.Has("ch." + c), c);
+        foreach (var g in Enum.GetNames<GenuineState>().Where(g => g != "Unknown")) Assert.True(Loc.Has("gen." + g), g);
+        for (int i = 0; i <= 6; i++) Assert.True(Loc.Has("licst." + i));
+    }
+
+    [Fact] public void NotActivatedWindowsLowersTheSecurityScoreOnlyWhenKnown()
+    {
+        var a = new HealthInputs { ProtectionActive = true, FirewallAllOn = true, SecureBoot = true };
+        Assert.Equal(new Coverage(3, 3), HealthEngine.Score(a).SecurityCoverage);          // unreadable licence is simply not counted
+        a.WindowsActivated = true; var ok = HealthEngine.Score(a); Assert.Equal(100, ok.Security); Assert.Equal(new Coverage(4, 4), ok.SecurityCoverage);
+        a.WindowsActivated = false; var bad = HealthEngine.Score(a); Assert.Equal(85, bad.Security); Assert.Contains(bad.Findings, f => f.Severity == Severity.Warning && f.Area == "security");
+    }
+
+    // ---- crash history
+    [Theory]
+    [InlineData("0x0000003b (0x00000000c0000005, 0xfffff8017a6e1a20, 0xffffc10b7a3f6f20, 0x0000000000000000)", 0x3Bu)] [InlineData("0x00000124", 0x124u)] [InlineData("59", 59u)]
+    public void StopCodeIsParsed(string text, uint code) => Assert.Equal(code, BugCheck.Parse(text));
+    [Fact] public void GarbageIsNotAStopCode() { Assert.Null(BugCheck.Parse("")); Assert.Null(BugCheck.Parse(null)); Assert.Null(BugCheck.Parse("hello")); }
+
+    [Fact] public void KnownStopCodesHaveNameAndHint()
+    {
+        Assert.Equal("0x3B SYSTEM_SERVICE_EXCEPTION", BugCheck.Format(0x3B)); Assert.Equal("driver", BugCheck.Area(0x3B));
+        Assert.Equal("hardware", BugCheck.Area(0x124)); Assert.Equal("gpu", BugCheck.Area(0x116)); Assert.Equal("", BugCheck.Area(0xDEAD)); Assert.Equal("0xDEAD", BugCheck.Format(0xDEAD));
+        foreach (var area in new[] { "driver", "memory", "disk", "gpu", "hardware", "system", "unknown" }) Assert.True(Loc.Has("stab.area." + area), area);
+    }
+
+    [Fact] public void CrashHistoryReadsTheSystemLog()
+    {
+        var r = StabilityHistory.Scan();
+        Assert.NotEqual(OpStatus.Failed, r.Status);
+        Assert.All(r.Rows, row => Assert.Equal(StabilityHistory.Columns.Length, row.Length));
+        foreach (var c in StabilityHistory.Columns) Assert.True(Loc.Has(c), c);
+    }
+
+    // ---- startup apps
+    [Theory]
+    [InlineData(new byte[] { 2, 0, 0, 0 }, true)] [InlineData(new byte[] { 3, 0, 0, 0 }, false)] [InlineData(new byte[] { 6, 0 }, true)] [InlineData(new byte[] { 7 }, false)] [InlineData(new byte[0], true)] [InlineData(null, true)]
+    public void TaskManagerOnOffStateIsDecoded(byte[]? value, bool enabled) => Assert.Equal(enabled, StartupItems.IsEnabled(value));
+
+    [Fact] public void StartupListHasConsistentColumns()
+    {
+        var r = StartupItems.Scan();
+        Assert.NotEqual(OpStatus.Failed, r.Status);
+        Assert.All(r.Rows, row => Assert.Equal(StartupItems.Columns.Length, row.Length));
+        foreach (var c in StartupItems.Columns) Assert.True(Loc.Has(c), c);
+    }
+}

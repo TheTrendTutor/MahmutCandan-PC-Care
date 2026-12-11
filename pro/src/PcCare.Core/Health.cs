@@ -24,6 +24,8 @@ public sealed class HealthInputs
     public int? UptimeDays { get; set; }
     public int? RamUsedPercent { get; set; }
     public int? StartupCount { get; set; }
+    /// <summary>Is Windows activated? Null when the licence could not be read.</summary>
+    public bool? WindowsActivated { get; set; }
 }
 
 public enum Severity { Info, Warning, Critical }
@@ -87,6 +89,11 @@ public static class HealthEngine
         if (i.FirewallAllOn == false) { sec.Score -= 25; Add(Severity.Critical, Loc.T("f.fw"), "security"); }
         sec.Count(i.SecureBoot is not null);
         if (i.SecureBoot == false) { sec.Score -= 10; Add(Severity.Info, Loc.T("f.sb"), "security"); }
+        if (i.WindowsActivated is bool activated)   // counted only when it could be read
+        {
+            sec.Count(true);
+            if (!activated) { sec.Score -= 15; Add(Severity.Warning, Loc.T("f.notActivated"), "security"); }
+        }
         r.SecurityCoverage = sec.Coverage;
         if (i.ProtectionActive is null)
         {
@@ -180,7 +187,7 @@ public static class HealthCollector
         return (null, null, null);   // cannot be verified
     }
 
-    public static readonly string[] StepNames = { "h.protection", "h.firewall", "h.secureboot", "h.disks", "h.volumes", "h.battery", "h.events", "h.reboot", "h.os", "h.startup" };
+    public static readonly string[] StepNames = { "h.protection", "h.firewall", "h.secureboot", "h.disks", "h.volumes", "h.battery", "h.events", "h.reboot", "h.os", "h.startup", "h.licence" };
 
     public static HealthInputs Collect(Action<string>? onStep = null, ISet<string>? skip = null)
     {
@@ -214,9 +221,12 @@ public static class HealthCollector
         {
             var vols = Wmi.Query(@"root\cimv2", "Win32_LogicalDisk", "DriveType=3");
             if (vols is null) return;
+            var physical = Inventory.PhysicalVolumeLetters();
             int? min = null;
             foreach (var v in vols)
             {
+                // a cloud or virtual drive being "full" says nothing about this PC's disks
+                if (physical is not null && !physical.Contains(v.Str("DeviceID") ?? "")) continue;
                 var size = v.Num("Size"); var free = v.Num("FreeSpace");
                 if (size is null or 0 || free is null) continue;
                 var p = (int)Math.Round(free.Value * 100.0 / size.Value);
@@ -242,6 +252,7 @@ public static class HealthCollector
             if (total is not null && total > 0 && free is not null) h.RamUsedPercent = (int)Math.Round(100 - free.Value * 100.0 / total.Value);
         });
         Try(() => h.StartupCount = Wmi.Query(@"root\cimv2", "Win32_StartupCommand")?.Count);
+        Try(() => { var l = Licensing.Read(out _); if (l.LicenceStatus is int ls) h.WindowsActivated = ls == 1; });
         return h;
     }
 

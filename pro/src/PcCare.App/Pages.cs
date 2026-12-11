@@ -230,12 +230,15 @@ internal sealed class ComputerPage : UserControl, IDisposable
     readonly AppState _state;
     readonly WrapPanel _cards = new();
     readonly CheckBox _mask = new() { IsChecked = true, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+    /// <summary>The "hide private details" box hides them on screen too, not only in exports.</summary>
+    bool HideOnScreen => _mask.IsChecked == true;
     readonly TextBlock _note = Ui.Text("", 12, "Muted");
 
     public ComputerPage(AppState state)
     {
         _state = state;
         _mask.Content = Ui.Text(Loc.T("pc.mask"), 13, "Muted");
+        _mask.Checked += (_, _) => Render(); _mask.Unchecked += (_, _) => Render();
         var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
         bar.Children.Add(_mask);
         foreach (var fmt in new[] { "HTML", "JSON", "CSV", "TXT" })
@@ -278,7 +281,7 @@ internal sealed class ComputerPage : UserControl, IDisposable
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.8, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
                 g.Children.Add(Ui.Text(it.Label, 13, "Muted"));
-                var v = Ui.Text(it.Display, 13, it.Value is null ? "Warn" : "Text");
+                var v = Ui.Text(HideOnScreen && it.Sensitive && it.Value is not null ? Exporter.Masked : it.Display, 13, it.Value is null ? "Warn" : "Text");
                 Grid.SetColumn(v, 1); g.Children.Add(v);
                 sp.Children.Add(g);
             }
@@ -394,7 +397,8 @@ internal sealed class AboutPage : UserControl
 
 /// <summary>Cards of label/value rows loaded in the background, with refresh, filter and copy.</summary>
 internal sealed class SectionsPage : UserControl, ILoadable, IReportsStatus
-{
+{    const bool HideOnScreen = false;
+
     readonly Func<List<InfoSection>> _loader;
     readonly WrapPanel _cards = new();
     readonly TextBlock _stamp = Ui.Text("", 12, "Muted");
@@ -471,7 +475,7 @@ internal sealed class SectionsPage : UserControl, ILoadable, IReportsStatus
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.8, GridUnitType.Star) });
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.2, GridUnitType.Star) });
                 g.Children.Add(Ui.Text(it.Label, 13, "Muted"));
-                var v = Ui.Text(it.Display, 13, it.Value is null ? "Warn" : "Text");
+                var v = Ui.Text(HideOnScreen && it.Sensitive && it.Value is not null ? Exporter.Masked : it.Display, 13, it.Value is null ? "Warn" : "Text");
                 Grid.SetColumn(v, 1); g.Children.Add(v);
                 sp.Children.Add(g);
             }

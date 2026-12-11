@@ -75,11 +75,41 @@ public static class Modules
         stab.Add(Loc.T("l.shutdowns"), n?.ToString());
         stab.Add(Loc.T("l.pendingReboot"), Inventory.RebootText(Inventory.Classify(Inventory.ReadRebootIndicators())));
         stab.Add(Loc.T("l.note"), Loc.T("sec.kpNote"));
-        return new List<InfoSection> { sec, stab };
+        return new List<InfoSection> { sec, Licensing.Section(out _), stab };
     }
 
+    [System.Runtime.InteropServices.DllImport("powrprof.dll")] static extern uint PowerGetActiveScheme(IntPtr root, out IntPtr schemeGuid);
+    [System.Runtime.InteropServices.DllImport("powrprof.dll")] static extern uint PowerReadFriendlyName(IntPtr root, ref Guid scheme, IntPtr sub, IntPtr setting, byte[]? buffer, ref uint size);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr mem);
+
+    /// <summary>Name of the active power plan. Asked from the power API first (works without administrator rights),
+    /// then from WMI (which needs them on current Windows).</summary>
     public static string? ActivePowerPlan(out InfoState state)
     {
+        state = InfoState.Unknown;
+        try
+        {
+            if (PowerGetActiveScheme(IntPtr.Zero, out var ptr) == 0 && ptr != IntPtr.Zero)
+            {
+                try
+                {
+                    var guid = System.Runtime.InteropServices.Marshal.PtrToStructure<Guid>(ptr);
+                    uint size = 0;
+                    PowerReadFriendlyName(IntPtr.Zero, ref guid, IntPtr.Zero, IntPtr.Zero, null, ref size);
+                    if (size is > 2 and < 4096)
+                    {
+                        var buf = new byte[size];
+                        if (PowerReadFriendlyName(IntPtr.Zero, ref guid, IntPtr.Zero, IntPtr.Zero, buf, ref size) == 0)
+                        {
+                            var name = System.Text.Encoding.Unicode.GetString(buf, 0, (int)size).TrimEnd('\0').Trim();
+                            if (name.Length > 0) return name;
+                        }
+                    }
+                }
+                finally { LocalFree(ptr); }
+            }
+        }
+        catch { }
         var rows = Wmi.Query(@"root\cimv2\power", "Win32_PowerPlan", "IsActive=TRUE", out var st);
         state = st.ToInfoState();
         return rows?.FirstOrDefault()?.Str("ElementName");
@@ -129,6 +159,7 @@ public static class Modules
             }
         }
         var vols = Wmi.Query(@"root\cimv2", "Win32_LogicalDisk", "DriveType=3");
+        var physical = Inventory.PhysicalVolumeLetters();
         var vsec = new InfoSection("volumes", Loc.T("s.volumes"));
         if (vols is null) vsec.Add(Loc.T("l.volume"), null);
         else foreach (var v in vols)
@@ -136,7 +167,7 @@ public static class Modules
             var size = v.Num("Size"); var free = v.Num("FreeSpace");
             if (size is null or 0 || free is null) continue;
             int pct = (int)Math.Round(free.Value * 100.0 / size.Value);
-            vsec.Add($"{Loc.T("l.volume")} {v.Str("DeviceID")} {v.Str("VolumeName")}".Trim(), $"{Fmt.Bytes(free)} {Loc.T("l.free")} / {Fmt.Bytes(size)} (%{pct}) · {v.Str("FileSystem")}");
+            vsec.Add($"{Loc.T("l.volume")} {v.Str("DeviceID")} {v.Str("VolumeName")}".Trim(), $"{Fmt.Bytes(free)} {Loc.T("l.free")} / {Fmt.Bytes(size)} (%{pct}) · {v.Str("FileSystem")}" + (physical is not null && !physical.Contains(v.Str("DeviceID") ?? "") ? " · " + Loc.T("vol.virtual") : ""));
         }
         vsec.Add(Loc.T("l.bitlocker"), BitLockerText(out var bl), whenMissing: bl);
         list.Add(vsec);

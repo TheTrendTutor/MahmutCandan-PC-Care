@@ -67,8 +67,8 @@ jobs:
           }
           $png = @(Get-ChildItem pro/shots -Filter *.png).Count
           $ok = @(Get-ChildItem pro/shots -Filter ok-*.txt).Count
-          "runs=3 failedRuns=$bad png=$png (expected 39) okFiles=$ok (expected 3)" | Out-File pro/shots/SUMMARY.txt
-          if ($bad -ne 0 -or $png -ne 39 -or $ok -ne 3) { exit 1 }
+          "runs=3 failedRuns=$bad png=$png (expected 45) okFiles=$ok (expected 3)" | Out-File pro/shots/SUMMARY.txt
+          if ($bad -ne 0 -or $png -ne 45 -or $ok -ne 3) { exit 1 }
       - name: PRO button test (every button invoked on the real window)
         shell: pwsh
         run: |
@@ -173,7 +173,7 @@ jobs:
           if ($smoke.WaitForExit(180000)) {
             $n = @(Get-ChildItem smoke -Filter *.png -ErrorAction SilentlyContinue).Count
             $log += "portable self-contained exe smoke test: exit $($smoke.ExitCode), screenshots $n"
-            if ($smoke.ExitCode -ne 0 -or $n -ne 13) { $bad++ }
+            if ($smoke.ExitCode -ne 0 -or $n -ne 15) { $bad++ }
           } else { $smoke.Kill(); $log += 'portable smoke test: TIMEOUT'; $bad++ }
           # Installer test: silent per-user install, run the installed program, silent uninstall.
           $setup = Get-ChildItem rel -Filter *setup*.exe | Select-Object -First 1
@@ -190,7 +190,7 @@ jobs:
                 if ($rp.WaitForExit(180000)) {
                   $n2 = @(Get-ChildItem smoke2 -Filter *.png -ErrorAction SilentlyContinue).Count
                   $log += "installed program run: exit $($rp.ExitCode), screenshots $n2"
-                  if ($rp.ExitCode -ne 0 -or $n2 -ne 13) { $bad++ }
+                  if ($rp.ExitCode -ne 0 -or $n2 -ne 15) { $bad++ }
                 } else { $rp.Kill(); $log += 'installed program run: TIMEOUT'; $bad++ }
                 $up = Start-Process -FilePath "$inst\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru
                 if ($up.WaitForExit(180000)) {

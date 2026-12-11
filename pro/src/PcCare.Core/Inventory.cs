@@ -81,15 +81,42 @@ public static class Inventory
         var bios = Wmi.Query(Cim, "Win32_BIOS")?.FirstOrDefault();
         var cs = Wmi.Query(Cim, "Win32_ComputerSystem")?.FirstOrDefault();
         var cpu = Wmi.Query(Cim, "Win32_Processor")?.FirstOrDefault();
-        var board = string.Join(" ", new[] { bb?.Str("Manufacturer"), bb?.Str("Product"), bb?.Str("Version") }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var board = string.Join(" ", new[] { bb?.Str("Manufacturer"), bb?.Str("Product"), bb?.Str("Version") }.Where(x => !IsPlaceholder(x)));
         sec.Add(Loc.T("l.board"), board);
         sec.Add(Loc.T("l.bios"), bios?.Str("SMBIOSBIOSVersion"));
         sec.Add(Loc.T("l.biosDate"), Fmt.Date(bios?.Date("ReleaseDate")));
         sec.Add(Loc.T("l.secureBoot"), Loc.OnOff(SecureBoot()));
         var tpm = TpmText(out var tpmState);
         sec.Add(Loc.T("l.tpm"), tpm, whenMissing: tpmState);
-        sec.Add(Loc.T("l.virt"), Loc.YesNo(cpu?.Flag("VirtualizationFirmwareEnabled")));
+        sec.Add(Loc.T("l.virt"), VirtualizationText(cpu?.Flag("VirtualizationFirmwareEnabled"), cs?.Flag("HypervisorPresent")));
         sec.Add(Loc.T("l.hypervisor"), Loc.YesNo(cs?.Flag("HypervisorPresent")));
+    }
+
+    /// <summary>Texts that firmware vendors leave in fields they did not fill in.</summary>
+    public static bool IsPlaceholder(string? v) =>
+        string.IsNullOrWhiteSpace(v) || v.Trim().ToLowerInvariant() is "not applicable" or "to be filled by o.e.m." or "default string" or "none" or "n/a" or "system product name" or "system version" or "not specified" or "unknown";
+
+    /// <summary>While a hypervisor runs, Windows reports firmware virtualisation as "off" because the hypervisor owns it.
+    /// A running hypervisor proves it is on.</summary>
+    public static string? VirtualizationText(bool? firmwareFlag, bool? hypervisor) =>
+        hypervisor == true ? Loc.T("virt.inUse") : Loc.YesNo(firmwareFlag);
+
+    /// <summary>Drive letters that live on a real partition. Cloud and virtual drives (Google Drive, mounted images) have none.
+    /// Null when that could not be determined.</summary>
+    public static HashSet<string>? PhysicalVolumeLetters()
+    {
+        var links = Wmi.Query(Cim, "Win32_LogicalDiskToPartition");
+        if (links is null || links.Count == 0) return null;
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var l in links) if (LetterFromReference(l.Str("Dependent")) is { } letter) set.Add(letter);
+        return set.Count == 0 ? null : set;
+    }
+
+    public static string? LetterFromReference(string? reference)
+    {
+        if (reference is null) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(reference, "DeviceID=\"?([A-Za-z]:)\"?");
+        return m.Success ? m.Groups[1].Value.ToUpperInvariant() : null;
     }
 
     public static bool? SecureBoot()
