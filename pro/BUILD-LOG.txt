@@ -1,6 +1,6 @@
 11.0.100
-pro\tests\PcCare.Tests\Tests.cs(962,127): error CS1503: Argument 4: cannot convert from 'out long' to 'out PcCare.Core.WmiStatus' [pro\tests\PcCare.Tests\PcCare.Tests.csproj]
+Build succeeded.
     0 Warning(s)
-    1 Error(s)
-Time Elapsed 00:00:16.05
-dotnet build exit code: 1
+    0 Error(s)
+Time Elapsed 00:00:19.01
+dotnet build exit code: 0
