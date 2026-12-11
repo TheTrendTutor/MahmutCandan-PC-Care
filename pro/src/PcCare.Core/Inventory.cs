@@ -1,0 +1,351 @@
+using Microsoft.Win32;
+
+namespace PcCare.Core;
+
+/// <summary>Builds the "My computer" identity card. Everything here is read-only.</summary>
+public static class Inventory
+{
+    const string Cim = @"root\cimv2";
+
+    public static Snapshot Collect()
+    {
+        var snap = new Snapshot();
+        Safe(() => Computer(snap));
+        Safe(() => Board(snap));
+        Safe(() => Cpu(snap));
+        Safe(() => Gpu(snap));
+        Safe(() => Ram(snap));
+        Safe(() => Storage(snap));
+        Safe(() => Display(snap));
+        Safe(() => Network(snap));
+        Safe(() => Battery(snap));
+        Safe(() => Os(snap));
+        Safe(() => Security(snap));
+        return snap;
+    }
+
+    static void Safe(Action a) { try { a(); } catch { /* one failing section must not hide the others */ } }
+
+    static InfoSection Section(Snapshot s, string key)
+    {
+        var sec = new InfoSection(key, Loc.T("s." + key));
+        s.Sections.Add(sec);
+        return sec;
+    }
+
+    public static string? DeviceTypeFromChassis(IEnumerable<int> chassis, string? model)
+    {
+        if (model is not null && (model.Contains("Virtual", StringComparison.OrdinalIgnoreCase) || model.Contains("VMware", StringComparison.OrdinalIgnoreCase))) return Loc.T("t.vm");
+        foreach (var c in chassis)
+        {
+            switch (c)
+            {
+                case 13: return Loc.T("t.aio");
+                case 8: case 9: case 10: case 14: case 31: case 32: return Loc.T("t.laptop");
+                case 30: return Loc.T("t.tablet");
+                case 35: case 36: return Loc.T("t.mini");
+                case 3: case 4: case 5: case 6: case 7: case 15: case 16: return Loc.T("t.desktop");
+            }
+        }
+        return null;
+    }
+
+    static void Computer(Snapshot s)
+    {
+        var sec = Section(s, "computer");
+        var cs = Wmi.Query(Cim, "Win32_ComputerSystem")?.FirstOrDefault();
+        var enc = Wmi.Query(Cim, "Win32_SystemEnclosure")?.FirstOrDefault();
+        var bios = Wmi.Query(Cim, "Win32_BIOS")?.FirstOrDefault();
+        var maker = cs?.Str("Manufacturer");
+        var model = cs?.Str("Model");
+        var chassis = new List<int>();
+        if (enc is not null && enc.TryGetValue("ChassisTypes", out var ct) && ct is Array arr)
+            foreach (var x in arr) chassis.Add(Convert.ToInt32(x));
+        s.DeviceType = DeviceTypeFromChassis(chassis, model);
+        s.Model = string.Join(" ", new[] { maker, model }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        if (s.Model.Length == 0) s.Model = null;
+        sec.Add(Loc.T("l.maker"), maker);
+        sec.Add(Loc.T("l.model"), model);
+        sec.Add(Loc.T("l.type"), s.DeviceType);
+        sec.Add(Loc.T("l.serial"), bios?.Str("SerialNumber"), sensitive: true);
+        sec.Add(Loc.T("l.name"), Environment.MachineName, sensitive: true);
+        s.RamBytes = cs?.Num("TotalPhysicalMemory");
+    }
+
+    static void Board(Snapshot s)
+    {
+        var sec = Section(s, "board");
+        var bb = Wmi.Query(Cim, "Win32_BaseBoard")?.FirstOrDefault();
+        var bios = Wmi.Query(Cim, "Win32_BIOS")?.FirstOrDefault();
+        var cs = Wmi.Query(Cim, "Win32_ComputerSystem")?.FirstOrDefault();
+        var cpu = Wmi.Query(Cim, "Win32_Processor")?.FirstOrDefault();
+        var board = string.Join(" ", new[] { bb?.Str("Manufacturer"), bb?.Str("Product"), bb?.Str("Version") }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        sec.Add(Loc.T("l.board"), board);
+        sec.Add(Loc.T("l.bios"), bios?.Str("SMBIOSBIOSVersion"));
+        sec.Add(Loc.T("l.biosDate"), Fmt.Date(bios?.Date("ReleaseDate")));
+        sec.Add(Loc.T("l.secureBoot"), Loc.OnOff(SecureBoot()));
+        sec.Add(Loc.T("l.tpm"), TpmText());
+        sec.Add(Loc.T("l.virt"), Loc.YesNo(cpu?.Flag("VirtualizationFirmwareEnabled")));
+        sec.Add(Loc.T("l.hypervisor"), Loc.YesNo(cs?.Flag("HypervisorPresent")));
+    }
+
+    public static bool? SecureBoot()
+    {
+        try
+        {
+            using var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\SecureBoot\State");
+            var v = k?.GetValue("UEFISecureBootEnabled");
+            return v is null ? null : Convert.ToInt32(v) == 1;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>TPM details need administrator rights; without them the answer is Unknown, not "absent".</summary>
+    public static bool? TpmPresent()
+    {
+        var rows = Wmi.Query(@"root\cimv2\Security\MicrosoftTpm", "Win32_Tpm");
+        if (rows is null) return null;
+        return rows.Count > 0;
+    }
+
+    static string? TpmText()
+    {
+        var rows = Wmi.Query(@"root\cimv2\Security\MicrosoftTpm", "Win32_Tpm");
+        if (rows is null) return null;
+        if (rows.Count == 0) return Loc.T("no");
+        var spec = rows[0].Str("SpecVersion");
+        var ver = spec?.Split(',')[0].Trim();
+        return ver is null ? Loc.T("yes") : "TPM " + ver;
+    }
+
+    static void Cpu(Snapshot s)
+    {
+        var sec = Section(s, "cpu");
+        var cpu = Wmi.Query(Cim, "Win32_Processor")?.FirstOrDefault();
+        s.Cpu = cpu?.Str("Name");
+        sec.Add(Loc.T("l.model"), s.Cpu);
+        sec.Add(Loc.T("l.maker"), cpu?.Str("Manufacturer"));
+        var cores = cpu?.Num("NumberOfCores");
+        var logical = cpu?.Num("NumberOfLogicalProcessors");
+        sec.Add(Loc.T("l.cores"), cores is null || logical is null ? null : $"{cores} / {logical}");
+        var mhz = cpu?.Num("MaxClockSpeed");
+        sec.Add(Loc.T("l.clock"), mhz is null ? null : (mhz.Value / 1000.0).ToString("0.00") + " GHz");
+        var l2 = cpu?.Num("L2CacheSize"); var l3 = cpu?.Num("L3CacheSize");
+        sec.Add(Loc.T("l.cache"), l2 is null && l3 is null ? null : $"{Kb(l2)} / {Kb(l3)}");
+        sec.Add(Loc.T("l.arch"), cpu?.Num("Architecture") switch { 9UL => "x64", 12UL => "ARM64", 0UL => "x86", 5UL => "ARM", _ => null });
+        sec.Add(Loc.T("l.socket"), cpu?.Str("SocketDesignation"));
+    }
+
+    static string Kb(ulong? kb) => kb is null or 0 ? Loc.T("unknown") : (kb.Value >= 1024 ? (kb.Value / 1024.0).ToString("0.#") + " MB" : kb + " KB");
+
+    static void Gpu(Snapshot s)
+    {
+        var sec = Section(s, "gpu");
+        var rows = Wmi.Query(Cim, "Win32_VideoController");
+        if (rows is null) { sec.Add(Loc.T("l.model"), null); return; }
+        foreach (var g in rows)
+        {
+            var name = g.Str("Name");
+            if (name is not null) s.Gpus.Add(name);
+            sec.Add(Loc.T("l.model"), name);
+            sec.Add(Loc.T("l.vram"), Fmt.Bytes(VideoMemory(name, g.Num("AdapterRAM"))));
+            sec.Add(Loc.T("l.driver"), g.Str("DriverVersion"));
+            sec.Add(Loc.T("l.driverDate"), Fmt.Date(g.Date("DriverDate")));
+            var w = g.Num("CurrentHorizontalResolution"); var h = g.Num("CurrentVerticalResolution"); var hz = g.Num("CurrentRefreshRate");
+            if (w is not null && h is not null) sec.Add(Loc.T("l.resolution"), $"{w} x {h}" + (hz is null ? "" : $" @ {hz} Hz"));
+        }
+    }
+
+    /// <summary>Win32_VideoController.AdapterRAM is a 32-bit field and wrong above 4 GB; the registry has the 64-bit value.</summary>
+    static ulong? VideoMemory(string? name, ulong? wmiValue)
+    {
+        try
+        {
+            using var cls = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
+            if (cls is not null && name is not null)
+            {
+                foreach (var sub in cls.GetSubKeyNames())
+                {
+                    if (sub.Length != 4) continue;
+                    using var k = cls.OpenSubKey(sub);
+                    if (k is null) continue;
+                    if (!string.Equals(Convert.ToString(k.GetValue("DriverDesc")), name, StringComparison.OrdinalIgnoreCase)) continue;
+                    var q = k.GetValue("HardwareInformation.qwMemorySize");
+                    if (q is long l && l > 0) return (ulong)l;
+                    if (q is byte[] b && b.Length >= 8) return BitConverter.ToUInt64(b, 0);
+                }
+            }
+        }
+        catch { }
+        // 4 GB or just below it in a 32-bit field means "at least 4 GB": that is not a measurement.
+        if (wmiValue is null || wmiValue.Value >= 0xFFF00000UL) return null;
+        return wmiValue;
+    }
+
+    static void Ram(Snapshot s)
+    {
+        var sec = Section(s, "ram");
+        var mods = Wmi.Query(Cim, "Win32_PhysicalMemory");
+        var arr = Wmi.Query(Cim, "Win32_PhysicalMemoryArray")?.FirstOrDefault();
+        sec.Add(Loc.T("l.total"), Fmt.Bytes(s.RamBytes));
+        var slots = arr?.Num("MemoryDevices");
+        sec.Add(Loc.T("l.slots"), mods is null || slots is null ? null : $"{mods.Count} / {slots}");
+        var maxKb = arr?.Num("MaxCapacityEx") ?? arr?.Num("MaxCapacity");
+        sec.Add(Loc.T("l.maxRam"), maxKb is null or 0 ? null : Fmt.Bytes(maxKb.Value * 1024));
+        if (mods is null) return;
+        foreach (var m in mods)
+        {
+            var type = m.Num("SMBIOSMemoryType") switch { 20UL => "DDR", 21UL => "DDR2", 24UL => "DDR3", 26UL => "DDR4", 34UL => "DDR5", 30UL => "LPDDR4", 35UL => "LPDDR5", _ => null };
+            var speed = m.Num("ConfiguredClockSpeed") ?? m.Num("Speed");
+            var parts = new[] { Fmt.Bytes(m.Num("Capacity")), type, speed is null or 0 ? null : speed + " MHz", m.Str("Manufacturer"), m.Str("PartNumber") };
+            sec.Add($"{Loc.T("l.module")} {m.Str("DeviceLocator")}".Trim(), string.Join(" · ", parts.Where(x => !string.IsNullOrWhiteSpace(x))));
+        }
+    }
+
+    public sealed record DiskInfo(string? Name, string? Media, ulong? Size, int? Health, string? Bus, string? Firmware, int? TempC, int? WearPercent, ulong? PowerOnHours);
+
+    public static List<DiskInfo>? PhysicalDisks()
+    {
+        const string ns = @"root\Microsoft\Windows\Storage";
+        var disks = Wmi.Query(ns, "MSFT_PhysicalDisk");
+        if (disks is null) return null;
+        var rel = Wmi.Query(ns, "MSFT_StorageReliabilityCounter");   // needs administrator; null => unknown
+        var list = new List<DiskInfo>();
+        foreach (var d in disks)
+        {
+            var id = d.Str("DeviceId");
+            var r = rel?.FirstOrDefault(x => x.Str("DeviceId") == id);
+            var media = d.Num("MediaType") switch { 3UL => "HDD", 4UL => "SSD", 5UL => "SCM", _ => null };
+            var bus = d.Num("BusType") switch { 17UL => "NVMe", 11UL => "SATA", 7UL => "USB", 10UL => "SAS", 8UL => "RAID", 12UL => "SD", 15UL => "Virtual", _ => null };
+            int? temp = r?.Num("Temperature") is ulong t && t > 0 && t < 120 ? (int)t : null;
+            int? wear = r?.Num("Wear") is ulong w && w <= 100 ? (int)w : null;
+            list.Add(new DiskInfo(d.Str("FriendlyName"), media, d.Num("Size"), d.Num("HealthStatus") is ulong h ? (int)h : null, bus, d.Str("FirmwareVersion"), temp, wear, r?.Num("PowerOnHours")));
+        }
+        return list;
+    }
+
+    static void Storage(Snapshot s)
+    {
+        var sec = Section(s, "storage");
+        var disks = PhysicalDisks();
+        if (disks is null) sec.Add(Loc.T("l.model"), null);
+        else
+        {
+            ulong total = 0;
+            foreach (var d in disks)
+            {
+                if (d.Size is not null) total += d.Size.Value;
+                sec.Add(Loc.T("l.model"), string.Join(" · ", new[] { d.Name, d.Media, d.Bus, Fmt.Bytes(d.Size) }.Where(x => !string.IsNullOrWhiteSpace(x))));
+                sec.Add(Loc.T("l.health"), d.Health switch { 0 => Loc.T("h.healthy"), 1 => Loc.T("h.warning"), 2 => Loc.T("h.unhealthy"), _ => null });
+                sec.Add(Loc.T("l.firmware"), d.Firmware);
+                sec.Add(Loc.T("l.temp"), d.TempC is null ? null : d.TempC + " °C");
+                sec.Add(Loc.T("l.wear"), d.WearPercent is null ? null : "%" + d.WearPercent);
+                sec.Add(Loc.T("l.hours"), d.PowerOnHours?.ToString());
+            }
+            if (total > 0) s.StorageBytes = total;
+        }
+        var vols = Wmi.Query(Cim, "Win32_LogicalDisk", "DriveType=3");
+        if (vols is null) return;
+        foreach (var v in vols)
+        {
+            var size = v.Num("Size"); var free = v.Num("FreeSpace");
+            if (size is null or 0) continue;
+            sec.Add($"{Loc.T("l.volume")} {v.Str("DeviceID")}", $"{Fmt.Bytes(free)} {Loc.T("l.free")} / {Fmt.Bytes(size)} · {v.Str("FileSystem")}");
+        }
+    }
+
+    static void Display(Snapshot s)
+    {
+        var rows = Wmi.Query(@"root\wmi", "WmiMonitorID");
+        if (rows is null || rows.Count == 0) return;
+        var sec = Section(s, "display");
+        foreach (var m in rows)
+            sec.Add(Loc.T("l.monitor"), string.Join(" ", new[] { m.Chars("ManufacturerName"), m.Chars("UserFriendlyName") }.Where(x => !string.IsNullOrWhiteSpace(x))));
+    }
+
+    static void Network(Snapshot s)
+    {
+        var rows = Wmi.Query(Cim, "Win32_NetworkAdapter", "PhysicalAdapter=TRUE");
+        if (rows is null || rows.Count == 0) return;
+        var sec = Section(s, "network");
+        foreach (var n in rows)
+        {
+            sec.Add(Loc.T("l.model"), n.Str("Name"));
+            sec.Add(Loc.T("l.mac"), n.Str("MACAddress"), sensitive: true);
+            var sp = n.Num("Speed");
+            if (n.Num("NetConnectionStatus") == 2 && sp is not null && sp.Value < 100_000_000_000UL)
+                sec.Add(Loc.T("l.speed"), sp.Value >= 1_000_000_000 ? (sp.Value / 1e9).ToString("0.#") + " Gbps" : (sp.Value / 1e6).ToString("0") + " Mbps");
+        }
+    }
+
+    public sealed record BatteryInfo(int? ChargePercent, bool? OnAc, ulong? DesignMwh, ulong? FullMwh, ulong? Cycles)
+    {
+        public int? HealthPercent => DesignMwh is null or 0 || FullMwh is null ? null : (int)Math.Min(100, Math.Round(FullMwh.Value * 100.0 / DesignMwh.Value));
+    }
+
+    /// <summary>Returns null when the device has no battery.</summary>
+    public static BatteryInfo? ReadBattery()
+    {
+        var b = Wmi.Query(Cim, "Win32_Battery")?.FirstOrDefault();
+        if (b is null) return null;
+        var full = Wmi.Query(@"root\wmi", "BatteryFullChargedCapacity")?.FirstOrDefault()?.Num("FullChargedCapacity");
+        var design = Wmi.Query(@"root\wmi", "BatteryStaticData")?.FirstOrDefault()?.Num("DesignedCapacity");
+        var cycles = Wmi.Query(@"root\wmi", "BatteryCycleCount")?.FirstOrDefault()?.Num("CycleCount");
+        var status = b.Num("BatteryStatus");
+        bool? onAc = status is null ? null : status != 1UL && status != 4UL && status != 5UL;
+        return new BatteryInfo(b.Num("EstimatedChargeRemaining") is ulong c ? (int)c : null, onAc, design, full, cycles is 0 ? null : cycles);
+    }
+
+    static void Battery(Snapshot s)
+    {
+        var bat = ReadBattery();
+        s.HasBattery = bat is not null;
+        if (bat is null) return;   // desktops: no battery section at all
+        var sec = Section(s, "battery");
+        sec.Add(Loc.T("l.charge"), bat.ChargePercent is null ? null : "%" + bat.ChargePercent);
+        sec.Add(Loc.T("l.batStatus"), bat.OnAc is null ? null : (bat.OnAc.Value ? Loc.T("l.charging") : Loc.T("l.discharging")));
+        sec.Add(Loc.T("l.design"), bat.DesignMwh is null ? null : (bat.DesignMwh.Value / 1000.0).ToString("0.#") + " Wh");
+        sec.Add(Loc.T("l.full"), bat.FullMwh is null ? null : (bat.FullMwh.Value / 1000.0).ToString("0.#") + " Wh");
+        sec.Add(Loc.T("l.batHealth"), bat.HealthPercent is null ? null : "%" + bat.HealthPercent);
+        sec.Add(Loc.T("l.cycles"), bat.Cycles?.ToString());
+    }
+
+    public static bool PendingReboot()
+    {
+        try
+        {
+            using var a = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending");
+            using var b = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired");
+            return a is not null || b is not null;
+        }
+        catch { return false; }
+    }
+
+    static void Os(Snapshot s)
+    {
+        var sec = Section(s, "os");
+        var os = Wmi.Query(Cim, "Win32_OperatingSystem")?.FirstOrDefault();
+        string? display = null;
+        try { using var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"); display = Convert.ToString(k?.GetValue("DisplayVersion")); } catch { }
+        s.Os = os?.Str("Caption");
+        sec.Add(Loc.T("l.edition"), s.Os);
+        sec.Add(Loc.T("l.version"), string.IsNullOrWhiteSpace(display) ? os?.Str("Version") : $"{display} ({os?.Str("Version")})");
+        sec.Add(Loc.T("l.build"), os?.Str("BuildNumber"));
+        sec.Add(Loc.T("l.arch"), os?.Str("OSArchitecture"));
+        sec.Add(Loc.T("l.installed"), Fmt.Date(os?.Date("InstallDate")));
+        var boot = os?.Date("LastBootUpTime");
+        sec.Add(Loc.T("l.boot"), Fmt.DateTimeText(boot));
+        if (boot is not null) { var up = DateTime.Now - boot.Value; sec.Add(Loc.T("l.uptime"), $"{(int)up.TotalDays} {Loc.T("d.days")} {up.Hours} {Loc.T("d.hours")}"); }
+        sec.Add(Loc.T("l.pendingReboot"), Loc.YesNo(PendingReboot()));
+    }
+
+    static void Security(Snapshot s)
+    {
+        var sec = Section(s, "security");
+        var h = HealthCollector.Collect();
+        sec.Add(Loc.T("l.defender"), h.DefenderManaged == false ? Loc.T("unknown") : Loc.OnOff(h.RealtimeProtection));
+        sec.Add(Loc.T("l.sig"), h.SignatureAgeDays is null ? null : $"{h.SignatureAgeDays} {Loc.T("d.daysOld")}");
+        sec.Add(Loc.T("l.firewall"), Loc.OnOff(h.FirewallAllOn));
+        sec.Add(Loc.T("l.secureBoot"), Loc.OnOff(h.SecureBoot));
+    }
+}
