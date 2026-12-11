@@ -138,7 +138,7 @@ public class HealthEngineTests
 
     [Fact] public void ScoresNeverLeaveZeroToHundred()
     {
-        var i = new HealthInputs { DefenderManaged = true, RealtimeProtection = false, SignatureAgeDays = 400, FirewallAllOn = false, SecureBoot = false,
+        var i = new HealthInputs { ProtectionActive = false, SignatureAgeDays = 400, FirewallAllOn = false, SecureBoot = false,
             DisksHealthy = false, MinFreePercent = 1, HasBattery = true, BatteryHealthPercent = 10, UnexpectedShutdowns14d = 99, PendingReboot = true,
             UptimeDays = 99, RamUsedPercent = 99, StartupCount = 99 };
         var r = HealthEngine.Score(i);
