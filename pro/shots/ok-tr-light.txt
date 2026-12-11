@@ -1,13 +1,13 @@
-result=OK bad=0 version=2.0.0-alpha.5+bdbff2a5d12a78872af96e5cce429b0459599c93 pages=13 lang=tr theme=light health=64 coverage=11/11
-home       shown       4.9s  
-pc         shown       1.0s  
-updates    shown       1.0s  
-drivers    shown       1.1s  rows=58 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
-software   shown       1.0s  rows=59 status=Succeeded sources=[Kaldırma kayıtları:Succeeded]
+result=OK bad=0 version=2.0.0-alpha.5+50081831dd61d459b4ad0edec47507a72020641b pages=13 lang=tr theme=light health=64 coverage=11/11
+home       shown       4.8s  
+pc         shown       0.9s  
+updates    shown       0.9s  
+drivers    shown       0.9s  rows=63 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
+software   shown       0.9s  rows=59 status=Succeeded sources=[Kaldırma kayıtları:Succeeded]
 live       shown       4.8s  
 energy     shown       0.9s  sections=1 known=3/3
 storage    shown       0.9s  sections=3 known=11/17
-network    shown       1.0s  sections=13 known=61/93
+network    shown       0.9s  sections=7 known=27/40
 security   shown       0.9s  sections=2 known=15/15
 tools      shown       0.9s  
 history    shown       0.9s  rows=0 status=Succeeded sources=[İşlem kaydı:Succeeded]

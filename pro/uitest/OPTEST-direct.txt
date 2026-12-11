@@ -1,10 +1,10 @@
-result=OK failed=0 version=2.0.0-alpha.5+bdbff2a5d12a78872af96e5cce429b0459599c93 tokenType=1 (2 = elevated)
-     scan: WinGet:Succeeded 24 app update(s) found; Windows Update:Succeeded 5 Windows, 0 driver(s)
+result=OK failed=0 version=2.0.0-alpha.5+50081831dd61d459b4ad0edec47507a72020641b tokenType=1 (2 = elevated)
+     scan: WinGet:Succeeded 29 app update(s) found; Windows Update:Succeeded 4 Windows, 0 driver(s)
 OK   package is offered for update by the scan -> jqlang.jq
      candidate: jq [jqlang.jq] 1.8.1 -> 1.8.2; installed version read independently: 1.8.1
 OK   plan has exactly one operation, nothing refused
 OK   without consent the operation is not executed -> state=Cancelled key=op.noConsent
-     states: Cancelled > Queued > Installing > Downloading > Installing > CheckingResult > Succeeded  (4 s)
+     states: Cancelled > Queued > Installing > Downloading > Installing > CheckingResult > Succeeded  (3 s)
      operation: state=Succeeded via=direct exit=0x00000000 verified=True before=1.8.1 desired=1.8.2 actual=1.8.2 key= detail=
 OK   operation ended as Succeeded
 OK   result was verified by reading the version again

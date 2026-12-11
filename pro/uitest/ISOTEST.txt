@@ -1,11 +1,11 @@
-result=OK failed=0 version=2.0.0-alpha.5+bdbff2a5d12a78872af96e5cce429b0459599c93 tokenType=1 (2 = elevated)
-OK   normal run: worker returns a full result -> Ok sections=10 seconds=3.0 detail=
+result=OK failed=0 version=2.0.0-alpha.5+50081831dd61d459b4ad0edec47507a72020641b tokenType=1 (2 = elevated)
+OK   normal run: worker returns a full result -> Ok sections=10 seconds=2.6 detail=
 OK   health inputs survive the process boundary -> measured 11/11
-OK   hung section: stopped at the time limit -> TimedOut after 8.1 s
+OK   hung section: stopped at the time limit -> TimedOut after 8.0 s
 OK   hung section is identified -> gpu
 OK   the hung worker process was really ended -> workerGone=True extraProcesses=0
 OK   no result is taken from a worker that was stopped
-OK   user interface stayed responsive while waiting -> 73 timer ticks in 8.1 s
+OK   user interface stayed responsive while waiting -> 73 timer ticks in 8.0 s
 OK   one hang does not disable a section
 OK   two hangs in a row disable the section temporarily
 OK   with the section disabled the analysis completes without it -> Ok sections=computer,board,cpu,ram,storage,display,network,os,security
