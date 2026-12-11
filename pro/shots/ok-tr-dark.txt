@@ -1,0 +1,13 @@
+pages=12 lang=tr theme=dark health=82 coverage=11/11
+home       shown       4.9s  
+pc         shown       1.0s  
+updates    loaded     10.8s  rows=31 status=Succeeded notes=4
+drivers    loaded      1.1s  rows=58 status=Succeeded notes=2
+software   loaded      1.0s  rows=59 status=Succeeded notes=1
+live       shown       4.8s  
+energy     loaded      0.9s  sections=1 known=3/3
+storage    loaded      1.0s  sections=3 known=11/17
+network    loaded      1.0s  sections=13 known=61/93
+security   loaded      1.0s  sections=2 known=14/14
+tools      shown       0.9s  
+about      shown       0.9s  

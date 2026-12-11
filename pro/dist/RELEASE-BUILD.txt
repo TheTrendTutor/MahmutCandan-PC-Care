@@ -1,0 +1,10 @@
+version 2.0.0-alpha.2  commit 531821b
+signed: NO (no code-signing certificate available)
+iscc: 
+iscc: 
+iscc: Preprocessing
+iscc exit code: 0
+portable self-contained exe smoke test: exit 0, screenshots 12
+7c73c7da531903ed94e7fa746c7b5bcad73ec703b733e01409254970fe7774b5  MC-PC-Care-PRO-2.0.0-alpha.2-portable-win-x64.exe  58.8 MB
+34aff3b0e41454a9b4f82e7d7639cf6a741162852b6f2dfcee46fff3dd70cda6  MC-PC-Care-PRO-2.0.0-alpha.2-setup-win-x64.exe  54.0 MB
+3e5f252dccf94d8af8b3ad5b9da4dfe9a940f0dfc08ff913fd81a96a49f53b00  MC-PC-Care-PRO-2.0.0-alpha.2-source.zip  0.1 MB
