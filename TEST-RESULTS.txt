@@ -1,5 +1,5 @@
 MahmutCandan PC Care - test run
-Date (UTC): 2026-12-11 12:57
+Date (UTC): 2026-12-11 16:27
 OS: Microsoft Windows Server 2025 Datacenter 10.0.26100 | PowerShell 5.1.26100.33822 | Culture en-US
 Administrator: True
 
@@ -48,30 +48,29 @@ PASS  clean run -> done
 
 --- 8. Read-only tasks run on this machine
 PASS  text table available to tasks
-PASS  JobInfo runs (lines: 14, errors: 0)
-        | Computer: runnervm97w80
+PASS  JobInfo runs (lines: 13, errors: 0)
+        | Computer: runnervmadfh8
         | Operating system: Microsoft Windows Server 2025 Datacenter (10.0.26100)
-        | CPU: AMD EPYC 9V45 96-Core Processor
-        | RAM: 16 GB  (free: 13.1 GB)
-        | Uptime: 0d 0h 10m
-        | Disk C:  26.1 / 149.9 GB free (17%)
+        | CPU: Intel(R) Xeon(R) 6973P-C
+        | RAM: 16 GB  (free: 12.9 GB)
+        | Uptime: 0d 0h 6m
+        | Disk C:  25.9 / 149.9 GB free (17%)
         | Disk D:  219.9 / 220 GB free (100%)
         | Windows Defender: On
         | Real-time protection: OFF
-        | Virus definitions date: 12/07/2026 17:33:21
-        |   [?] Virus definitions are older than 3 days; they will update when you scan.
+        | Virus definitions date: 12/11/2026 09:41:55
         | Firewall (Domain): On
         | Firewall (Private): On
         | Firewall (Public): On
 PASS  JobHealth runs (lines: 16, errors: 0)
         | [?]  Free disk space C: %17
         | [OK] Free disk space D: %100
-        | [OK] Disk health: Healthy (Microsoft NVMe Direct Disk v2)
         | [OK] Disk health: Healthy (Virtual_Disk NVME Premium)
+        | [OK] Disk health: Healthy (Microsoft NVMe Direct Disk v2)
         | [OK] Uptime (days): 0
-        | [OK] RAM usage: %18
+        | [OK] RAM usage: %19
         | [!!] Real-time protection: OFF
-        | [OK] Virus definition age (days): 3
+        | [OK] Virus definition age (days): 0
         | [OK] Firewall: On
         | [OK] Pending restart: no
         | [OK] Unexpected shutdowns (last 14 days): 0
@@ -79,13 +78,13 @@ PASS  JobHealth runs (lines: 16, errors: 0)
         | 
         | HEALTH SCORE: 80 / 100
 PASS  JobCrash runs (lines: 16, errors: 0)
-        | Last boot: 2026-12-11 12:46
+        | Last boot: 2026-12-11 16:21
         | 
         | == Unexpected shutdowns (last 14 days) ==
         |   [OK] No unexpected shutdown recorded in the last 14 days.
         | 
         | == Disk errors ==
-        |   2026-12-11 12:46  [volmgr 46]  Crash dump initialization failed!
+        |   2026-12-11 16:21  [volmgr 46]  Crash dump initialization failed!
         | 
         | == Crash dump files ==
         |   -
@@ -95,10 +94,10 @@ PASS  JobCrash runs (lines: 16, errors: 0)
         |   [?] Driver is older than 6 months; updating is recommended.
 PASS  JobDisk runs (lines: 5, errors: 0)
         | Physical disks:
-        |   Microsoft NVMe Direct Disk v2 | SSD | 220 GB | Health: Healthy
-        |       Temperature: 72 C
         |   Virtual_Disk NVME Premium | SSD | 150 GB | Health: Healthy
         |       Temperature: 50 C
+        |   Microsoft NVMe Direct Disk v2 | SSD | 220 GB | Health: Healthy
+        |       Temperature: 72 C
 PASS  JobTrace runs (lines: 22, errors: 0)
         | [!!] suspicious   [?] check   [OK] normal
         | 
@@ -111,28 +110,28 @@ PASS  JobTrace runs (lines: 22, errors: 0)
         |   [OK] Nothing suspicious.
         | 
         | == Hosts file ==
-        |   [!!] 10.1.0.71 runnervm97w80.u444bbgbfrke5p5dgvaft0luzh.gx.internal.cloudapp.net runnervm97w80   (REDIRECT (suspicious if you did not add it))
+        |   [!!] 10.1.0.21 runnervmadfh8.5f5jye3lbmaepnkagjoqea4mic.gx.internal.cloudapp.net runnervmadfh8   (REDIRECT (suspicious if you did not add it))
         | 
         | == Proxy setting ==
 PASS  JobHistory runs (lines: 1, errors: 0)
         | [OK] No threat history recorded.
 PASS  JobPending runs (lines: 1, errors: 0)
         | [OK] No restart needed.
-PASS  JobWingetList runs (lines: 51, errors: 0)
+PASS  JobWingetList runs (lines: 61, errors: 0)
         | Programs with updates:
         |   The `msstore` source requires that you view the following agreements before using.
         |   Terms of Transaction: https://aka.ms/microsoft-store-terms-of-transaction
         |   The source requires the current machine's 2-letter geographic region to be sent to the backend service to function properly (ex. "US").
         |   Name                                           Id                                 Version        Available       Source
+        |   Git                                            Git.Git                            2.56.1         2.56.1.2        winget
         |   ImageMagick 7.1.2-25 Q16-HDRI (64-bit) (2026-… ImageMagick.ImageMagick            7.1.2.25       7.1.2.37        winget
         |   Miniconda3 py314_26.9.4-1 (Python 3.14.10 64-… Anaconda.Miniconda3                py314_26.9.4-1 py314_26.10.0-0 winget
         |   OpenSSL 3.6.5 (64-bit)                         ShiningLight.OpenSSL.Dev           3.6.5          4.1.1           winget
-        |   PostgreSQL 17                                  PostgreSQL.PostgreSQL.17           17.12-3        17.12-4         winget
+        |   PostgreSQL 17                                  PostgreSQL.PostgreSQL.17           17.12-2        17.12-4         winget
         |   Unity Hub 3.22.6                               Unity.UnityHub                     3.22.6.65535   4.0.3.65535     winget
         |   Microsoft ODBC Driver 17 for SQL Server        Microsoft.msodbcsql.17             17.10.6.1      17.11.1.1       winget
         |   Strawberry Perl (64-bit)                       StrawberryPerl.StrawberryPerl      5.42.1         5.42.3.1        winget
         |   MongoDB Shell                                  MongoDB.Shell                      2.14.3         2.14.4          winget
-        |   PowerShell 7-x64                               Microsoft.PowerShell               7.6.10.0       7.7.1.0         winget
 PASS  health score line present and within 0-100
 PASS  health data coverage line present
 

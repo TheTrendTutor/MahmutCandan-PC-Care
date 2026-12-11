@@ -1,2 +1,0 @@
-prepare jqlang.jq: installed previous version 1.8.1 (newest is 1.8.2), winget exit 0
-prepare BurntSushi.ripgrep.MSVC: installed previous version 15.2.0 (newest is 16.0.0), winget exit 0

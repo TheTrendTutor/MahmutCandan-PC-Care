@@ -1,14 +1,16 @@
-result=OK bad=0 version=2.0.0-alpha.5+ef5f381c1c539429490e5b59b9a1713e1d874b21 pages=13 lang=en theme=dark health=64 coverage=11/11
+result=OK bad=0 version=2.0.0-alpha.5.1+f3f74bd06475a42e49c3f97bce92684b51bf11e8 pages=15 lang=en theme=dark health=64 coverage=12/12
 home       shown       4.8s  
 pc         shown       0.9s  
 updates    shown       0.9s  
-drivers    shown       0.9s  rows=64 status=Succeeded sources=[Driver list:Succeeded; Problem devices:Succeeded]
+drivers    shown       0.9s  rows=63 status=Succeeded sources=[Driver list:Succeeded; Problem devices:Succeeded]
 software   shown       0.9s  rows=59 status=Succeeded sources=[Uninstall records:Succeeded]
+startup    shown       0.9s  rows=3 status=Succeeded sources=[Startup entries:Succeeded]
 live       shown       4.8s  
 energy     shown       0.9s  sections=1 known=3/3
 storage    shown       0.9s  sections=3 known=11/17
-network    shown       0.9s  sections=13 known=56/88
-security   shown       0.9s  sections=2 known=15/15
+network    shown       0.9s  sections=12 known=52/81
+security   shown       0.9s  sections=3 known=22/24
+stability  shown       0.9s  rows=0 status=Succeeded sources=[Windows System log:Succeeded]
 tools      shown       0.9s  
 history    shown       0.9s  rows=0 status=Succeeded sources=[Operation journal:Succeeded]
 about      shown       0.9s  

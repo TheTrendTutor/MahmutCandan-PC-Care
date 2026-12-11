@@ -1,5 +1,0 @@
-result=OK
-parts: 7, files in delivery folder: 10
-1 join: exit 0, portable hash matches: True, setup joined: True, parts kept: True, temp files left: 0
-2 corrupted part: exit 1 (expected 1), existing file untouched: True, temp files left: 0
-3 missing part: exit 1 (expected 1), existing file untouched: True
