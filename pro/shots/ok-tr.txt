@@ -1,1 +1,0 @@
-pages=5 lang=tr health=82 coverage=11/11

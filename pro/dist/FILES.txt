@@ -1,8 +1,0 @@
-      1554  MCPCCarePro.deps.json
-     46592  MCPCCarePro.dll
-    163328  MCPCCarePro.exe
-     27072  MCPCCarePro.pdb
-       519  MCPCCarePro.runtimeconfig.json
-     82944  PcCare.Core.dll
-     24516  PcCare.Core.pdb
-    314632  System.Management.dll

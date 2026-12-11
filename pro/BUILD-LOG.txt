@@ -1,5 +1,5 @@
 11.0.100
-Build succeeded.
+pro\src\PcCare.Core\Wmi.cs(23,31): error CS0104: 'EnumerationOptions' is an ambiguous reference between 'System.Management.EnumerationOptions' and 'System.IO.EnumerationOptions' [pro\src\PcCare.Core\PcCare.Core.csproj]
     0 Warning(s)
-    0 Error(s)
-Time Elapsed 00:00:11.33
+    1 Error(s)
+Time Elapsed 00:00:16.29
