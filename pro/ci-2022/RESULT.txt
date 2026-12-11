@@ -1,19 +1,20 @@
-result=FAILED failedChecks=1
-os: Microsoft Windows Server 2022 Datacenter 10.0.20348.0  commit 31bff2fd452773742eef0059e28b2c1feee0a3c5
+result=OK failedChecks=0
+os: Microsoft Windows Server 2022 Datacenter 10.0.20348.0  commit 401794790d0b68e6fcfae8b12befceffeee81e39
 publish exit: 0
-unit tests exit: 1
+unit tests exit: 0
+Passed!  - Failed:     0, Passed:    97, Skipped:     0, Total:    97, Duration: 7 s - PcCare.Tests.dll (net10.0)
 pages: exit 0, png 12
-result=OK bad=0 version=2.0.0-alpha.4+31bff2fd452773742eef0059e28b2c1feee0a3c5 pages=12 lang=tr theme=dark health=64 coverage=11/11
+result=OK bad=0 version=2.0.0-alpha.4+401794790d0b68e6fcfae8b12befceffeee81e39 pages=12 lang=tr theme=dark health=64 coverage=11/11
 home       shown       4.9s  
 pc         shown       1.0s  
-updates    loaded     20.6s  rows=2 status=PartiallySucceeded sources=[WinGet:NotSupported; Windows Update:Succeeded]
-drivers    loaded      3.2s  rows=57 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
+updates    loaded     19.5s  rows=2 status=PartiallySucceeded sources=[WinGet:NotSupported; Windows Update:Succeeded]
+drivers    loaded      1.0s  rows=62 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
 software   loaded      1.0s  rows=71 status=Succeeded sources=[Kaldırma kayıtları:Succeeded]
 live       shown       4.8s  
 energy     loaded      0.9s  sections=1 known=3/3
 storage    loaded      1.0s  sections=3 known=11/17
 network    loaded      1.0s  sections=13 known=56/88
 security   loaded      1.0s  sections=2 known=14/14
-tools      shown       0.9s  
+tools      shown       1.0s  
 about      shown       0.9s  
 buttons: exit 0
