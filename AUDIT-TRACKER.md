@@ -2,6 +2,31 @@
 
 Durumlar: **DOĞRULANDI** (otomatik test ya da CI çıktısıyla kanıtlı) · **TEST BEKLİYOR** (yazıldı, gerçek donanımda/elle denenmedi) · **EKSİK** · **ENGELLİ** (dış koşula bağlı).
 
+## B. PRO 2.0.0-alpha.3 kaynak kodu denetimi (ChatGPT) → alpha.4
+
+Her bulgu kaynak kodda ayrıca okundu. 18 bulgunun 18'i doğru çıktı; ikisinde çözüm önerilenden bilerek farklı (P1-06, P0-04), biri kanıtlanamıyor (P1-12). Kanıt dosyaları `dev/v2.0` dalında: `pro/BUILD-LOG.txt`, `pro/TEST-RESULTS.txt`, `pro/shots/`, `pro/uitest/UITEST.txt`, `pro/uitest/STRESS.txt`, `pro/dist/RELEASE-BUILD.txt`, `pro/ci-2022/`.
+
+| # | Bulgu | Kaynakta doğrulama | Durum | Kanıt / not |
+|---|---|---|---|---|
+| P0-01 | CI hataları yutuyor | Doğru: 5 adımda `continue-on-error` vardı | DOĞRULANDI | Kaldırıldı. Kanıt gerçek: bu sürümün ilk gönderiminde bir test dosyası derlenmedi, iş kırmızı oldu ve paket yayımlanmadı (koşu 48764537995) |
+| P0-02 | Ekran görüntüsü kipi TIMEOUT'ta 0 dönüyor | Doğru | DOĞRULANDI | Hata/zaman aşımında çıkış kodu 3, dosya adı `FAILED-…`; CI çıkış kodunu ve 36 PNG'yi sayar. Zaman aşımı yolu yapay olarak tetiklenmedi |
+| P0-03 | WinGet hatası "0 güncelleme" gibi; sözleşme sessizce kabul | Doğru | DOĞRULANDI | Kaynak başına durum; birim testleri (yok / zaman aşımı / hata kodu / tablo olsa da hata / sıfır sonuç). Windows Server 2022'de WinGet yok: ekranda "Desteklenmiyor", genel durum "Kısmen başarılı". Onay penceresi düğme testinde 1 kez açıldı. Gerçek "sözleşme reddi" hatası üretilemedi |
+| P0-04 | İmza yok, imzalıymış gibi görünme riski | Doğru | KISMEN | Paket raporu ve Hakkında sayfası "imzasız" der (Windows'un kendi doğrulaması: NotSigned). CI'da PFX ile imzalama adımı yazıldı ama **hiç çalışmadı** (sertifika yok) → TEST BEKLİYOR. Certum bulut sertifikası dışa aktarılamadığı için bu adım o sertifikayla çalışmayabilir; bkz. DECISIONS K6 |
+| P0-05 | BIRLESTIR.bat doğrulamadan üzerine yazıyor | Doğru | DOĞRULANDI | Yeniden yazıldı (geçici dosya → SHA-256 → taşı; joker yok; silmeden önce sorar; çıkış kodu). CI'da gerçek Windows'ta üç senaryo: normal birleştirme, bozuk parça (hata verir, mevcut dosyaya dokunmaz), eksik parça. `pro/dist/DELIVERY-SCRIPT-TEST.txt`. "Parçalar silinsin mi" sorusu elle denenmedi |
+| P1-01 | Windows Update sonuç kodu denetlenmiyor | Doğru | DOĞRULANDI (kısmen) | ResultCode/Warnings eşlemesi 7 birim testiyle; COM nesneleri serbest bırakılıyor; 180 sn sınır. Gerçek "başarısız arama" ve zaman aşımı üretilemedi |
+| P1-02 | Defender pasifken güvenlik 100 | Doğru | DOĞRULANDI | Koruma doğrulanamazsa puan yok; birim testleriyle. Üçüncü taraf antivirüslü gerçek makinede denenmedi |
+| P1-03 | Kapsam ve kritik bulgu | Doğru | DOĞRULANDI | Kart başına kapsam; kritikte genel puan ≤ 64. CI makinesinde gerçek örnek: güvenlik 50 → genel 64, "kritik bulgu nedeniyle sınırlandı" |
+| P1-04 | Sayfalar abonelik bırakmıyor (sızıntı) | Doğru | DOĞRULANDI | 422 sayfa oluşturuldu, çöp toplama sonrası 12 canlı; dinleyici 2 → 2 (`STRESS.txt`) |
+| P1-05 | Pil yok / okunamadı; çift pil | Doğru | TEST BEKLİYOR | Mantık 3 birim testiyle doğrulandı; gerçek pilli cihazda denenmedi |
+| P1-06 | PendingReboot hata olunca "Hayır" | Doğru | DOĞRULANDI | `bool?` oldu. **Fark:** `PendingFileRenameOperations` bilerek eklenmedi; sıradan program güncellemeleri bu değeri sürekli doldurur, neredeyse her zaman "yeniden başlatma gerekli" derdi. Yerine `UpdateExeVolatile` eklendi |
+| P1-07 | Ağ hızı sıçramaları | Doğru | TEST BEKLİYOR | Bağdaştırıcı kimliği izleme, monoton saat, 5 sn üstü aralığı atma yazıldı. Wi-Fi/Ethernet geçişi ve uyku gerçek cihaz ister |
+| P1-08 | VRAM kayıt defterinden | Doğru | KISMEN | DXGI çağrısı CI'da çalışıyor (sanal ekran kartı); eşleştirme 8 GB örneğiyle birim testinde. Gerçek harici ekran kartında denenmedi |
+| P1-09 | Programlar adına göre birleştiriliyor | Doğru | DOĞRULANDI | Kimlik = kayıt konumu + anahtar; CI'da tüm kimlikler benzersiz |
+| P1-10 | Canlı kartlarda eski değer kalıyor | Doğru | TEST BEKLİYOR | Kod yolu yazıldı; okuma hatası yapay olarak üretilmedi |
+| P1-11 | AnalyseAsync hata/iptal yok | Doğru | KISMEN | try/catch, iptal, 150 sn sınır, ana ekranda hata. İptal birim testiyle; hata ve zaman aşımı yolu tetiklenmedi |
+| P1-12 | WMI askıda kalırsa | Kısmen: sorgu başına 15 sn sınır zaten vardı | TEST BEKLİYOR | Üstüne toplam 150 sn sınır eklendi. Askıda kalan sağlayıcı taklit edilemiyor; ayrıca askıdaki iş parçacığı öldürülemez, arka planda bekler |
+| P1-13 | Sistem teması izlenmiyor; ayar yazımı atomik değil | Doğru | TEST BEKLİYOR | Yazıldı; Windows tema değişimi ve yazma hatası gerçek oturum ister |
+
 ## A. PRO 2.0.0-alpha.1 bağımsız denetimi (ChatGPT) → alpha.2
 
 Her bulgu kaynak kodda ayrıca kontrol edildi.

@@ -193,8 +193,10 @@ internal static class SelfTest
             await w.State.AnalyseAsync();
             for (int i = 0; i < w.PageCount; i++) { w.Navigate(i); await Idle(); }   // warm-up: every page built once
             await Task.Delay(1500);
-            static long Managed() { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return GC.GetTotalMemory(true); }
-            long m0 = Managed(); long ws0 = Environment.WorkingSet; int subs0 = w.State.SubscriberCount;
+            // Heap size as recorded by the collector itself after a full blocking collection (GC.GetTotalMemory gave implausible values here).
+            static long Managed() { GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true); GC.WaitForPendingFinalizers(); GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true, true); return GC.GetGCMemoryInfo(GCKind.FullBlocking).HeapSizeBytes; }
+            static long Private() { using var p = System.Diagnostics.Process.GetCurrentProcess(); return p.PrivateMemorySize64; }
+            long m0 = Managed(); long ws0 = Private(); int subs0 = w.State.SubscriberCount;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             for (int i = 0; i < 100; i++) { w.SwitchTheme(); await Idle(); w.Navigate(i % w.PageCount); await Idle(); }
             long m1 = Managed();
@@ -204,18 +206,18 @@ internal static class SelfTest
             // let running loads and the last analysis finish before measuring
             for (int i = 0; i < 600 && w.State.Busy; i++) await Task.Delay(100);
             await Task.Delay(3000);
-            long m3 = Managed(); long ws3 = Environment.WorkingSet;
+            long m3 = Managed(); long ws3 = Private();
             int alive = w.LivePageObjects, created = w.PagesCreated, subs = w.State.SubscriberCount;
-            double growMb = (m3 - m0) / 1048576.0;
+            double growMb = (m3 - m0) / 1048576.0, privGrowMb = (ws3 - ws0) / 1048576.0;
             // Limits: at most the 12 cached pages plus the few still finishing a background load may be alive;
             // listeners must not accumulate; managed memory may not grow by more than 40 MB over ~700 rebuilds/navigations.
-            bool ok = crash is null && subs <= 2 && alive <= w.PageCount + 6 && growMb < 40;
+            bool ok = crash is null && subs <= 2 && alive <= w.PageCount + 6 && growMb < 40 && privGrowMb < 150;
             log.Add($"result={(ok ? "OK" : "FAILED")} version={BuildInfo.InformationalVersion} seconds={sw.Elapsed.TotalSeconds:0}");
             log.Add("actions: 100 theme switches, 100 language switches, 500 page navigations (+200 during the switches)");
             log.Add($"pages created={created}, still alive after GC={alive} (limit {w.PageCount + 6})");
             log.Add($"analysis listeners: before={subs0}, after={subs} (limit 2)");
-            log.Add($"managed memory MB: start={m0 / 1048576.0:0.0} afterThemes={m1 / 1048576.0:0.0} afterLanguages={m2 / 1048576.0:0.0} end={m3 / 1048576.0:0.0} growth={growMb:0.0} (limit 40)");
-            log.Add($"working set MB: start={ws0 / 1048576.0:0} end={ws3 / 1048576.0:0} (reported, not limited)");
+            log.Add($"managed heap MB: start={m0 / 1048576.0:0.0} afterThemes={m1 / 1048576.0:0.0} afterLanguages={m2 / 1048576.0:0.0} end={m3 / 1048576.0:0.0} growth={growMb:0.0} (limit 40)");
+            log.Add($"process private memory MB: start={ws0 / 1048576.0:0} end={ws3 / 1048576.0:0} growth={privGrowMb:0} (limit 150)");
             log.Add($"unhandled exception: {crash?.Split('\n')[0] ?? "none"}");
             File.WriteAllLines(Path.Combine(dir, "STRESS.txt"), log);
             app.Shutdown(ok ? 0 : 3);

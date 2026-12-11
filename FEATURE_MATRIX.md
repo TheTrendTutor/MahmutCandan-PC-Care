@@ -41,3 +41,15 @@ Tabloda olmayan bölümler (12, 13, 15, 17–21, 24, 28, 30, 31, 33–36, 38) hi
 | 23 | Güvenlik | Kısmi: 11 durum satırı, salt okunur |
 | 40–41 | Ana ekran, menü | Kısmi: kategorili menü, ikonlar, arama, tema |
 | 44 | Uluslararası | TR/EN, koyu/açık/sistem tema, kurulum paketi, portable |
+
+## alpha.4 güncellemesi
+Yeni modül yok; mevcut modüller doğruluk ve dürüstlük açısından düzeltildi. Değişenler:
+| § | Modül | Değişiklik |
+|---|---|---|
+| 2 | Bilgisayarım | Ekran kartı belleği DirectX'ten (ayrılmış / paylaşılan ayrı) |
+| 4 | Güncelleme merkezi | Kaynak başına durum, WinGet onayı, sonuç kodları, güncelleme kimlikleri. Kurulum hâlâ yok (Alpha.5) |
+| 5 | Program yöneticisi | Mimari sütunu, kayıt başına satır. Kurma/kaldırma hâlâ yok |
+| 6 | Pil | Çift pil, "yok" / "okunamadı" ayrımı |
+| 23 | Güvenlik | "Antivirüs koruması" satırı: etkin mi, kim söylüyor |
+| 40 | Ana ekran | Kart başına veri kapsamı, kritik bulgu sınırı, analiz hatası gösterimi |
+| 44 | Arayüz | Büyük logo, temalı kaydırma çubukları, canlı sistem teması |

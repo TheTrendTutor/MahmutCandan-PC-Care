@@ -1,5 +1,5 @@
 ; MahmutCandan PC Care PRO - installer (Inno Setup 6)
-; Build: ISCC.exe /DAppVer=2.0.0-alpha.2 /DSrc=<folder with MCPCCarePro.exe> /O<output folder> setup.iss
+; Build: ISCC.exe /DAppVer=<version> /DSrc=<folder with MCPCCarePro.exe> /O<output folder> setup.iss
 #ifndef AppVer
   #define AppVer "2.0.0"
 #endif

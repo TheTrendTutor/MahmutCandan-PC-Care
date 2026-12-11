@@ -1,23 +1,27 @@
-# Düğme ve menü denetimi — PRO 2.0.0-alpha.2
+# Düğme ve menü denetimi — PRO 2.0.0-alpha.4
 
-**Yöntem:** CI, uygulamayı gerçek Windows'ta açar, 12 sayfanın her birine gider, veriyi yükletir ve görüntüsünü alır. "Kod yolu" sütunu, düğmenin çağırdığı işlevin bu yolla çalıştırılıp çalıştırılmadığını söyler. **Hiçbir düğmeye fareyle tıklanmadı**; tıklama testi senin bilgisayarında yapılacak.
+**Yöntem.** Program `--uitest` kipinde gerçek penceresini açar, 12 sayfayı sırayla gezer ve her düğmeye, ekran okuyucuların ve arayüz test araçlarının kullandığı UI Automation "Invoke" yoluyla basar. Her basıştan sonra gözlenebilir bir sonuç arar: dosya yazıldı mı (boyut > 0), araç başlatma isteği geldi mi, pano dolduruldu mu, sayfa yeniden yüklendi mi, sayfa değişti mi, ekran metni değişti mi. Sonuç yoksa ya da istisna olursa test kırmızıdır.
 
-| Sayfa | Denetim | Ne yapar | Kod yolu CI'da çalıştı mı | Elle tıklama |
+**Bu test ne değildir.** Fiziksel fare değildir: imleç konumu, üzerine gelme, sürükleme, Tab ile gezinme denenmez. Dosya kaydetme penceresi, onay penceresi, pano ve araç başlatma test sırasında yerine konan sahte uçlarla karşılanır; yani 22 Windows aracının gerçekten açıldığı değil, doğru aracın istendiği doğrulanır.
+
+**Sonuç (CI, iki işletim sistemi):** Windows Server 2025 ve Windows Server 2022'de 48 basış, 0 hata. Ham çıktı: `pro/uitest/UITEST.txt`, `pro/ci-2022/UITEST.txt`.
+
+| Sayfa | Öğe | Beklenen | Otomatik basış | Gerçek fare/klavye |
 |---|---|---|---|---|
-| Üst çubuk | Arama kutusu | Menüyü süzer; Enter ilk eşleşmeyi açar, Esc temizler | Hayır | Bekliyor |
-| Üst çubuk | TR/EN | Dili değiştirir, menü ve sayfaları yeniden kurar | Kısmen (`--lang` ile) | Bekliyor |
-| Üst çubuk | Tema | Koyu → Açık → Sistem | Kısmen (`--theme` ile) | Bekliyor |
-| Sol menü | 12 madde | Sayfayı açar | Evet (12/12) | Bekliyor |
-| Ana ekran | Akıllı analiz | Salt okunur analiz | Evet | Bekliyor |
-| Ana ekran | Bilgisayarım | Sayfaya gider | Hayır | Bekliyor |
-| Bilgisayarım | Dışa aktar HTML/JSON/CSV/TXT | Dosya kaydeder | Üreticiler evet (testler); kaydetme penceresi hayır | Bekliyor |
-| Bilgisayarım | Özel bilgileri gizle | Raporu maskeler | Evet (testler) | Bekliyor |
-| Tüm güncellemeler | Tara | Windows Update + WinGet listesi | Evet | Bekliyor |
-| Sürücüler, Programlar | Yenile | Yeniden tarar | Evet | Bekliyor |
-| Tablo sayfaları | Filtre | Satırları süzer | Hayır | Bekliyor |
-| Tablo sayfaları | CSV kaydet | Tabloyu kaydeder | Üretici evet; pencere hayır | Bekliyor |
-| Enerji, Depolama, Ağ, Güvenlik | Yenile | Yeniden okur | Evet | Bekliyor |
-| Enerji, Depolama, Ağ, Güvenlik | Filtre, Kopyala | Süzer / panoya maskeli kopyalar | Hayır | Bekliyor |
-| Windows araçları | 22 × Aç | İlgili Windows aracını başlatır | Hayır (liste testleri var) | Bekliyor |
+| Ana ekran | Akıllı analiz | Analiz yeniden çalışır | DOĞRULANDI | Test bekliyor |
+| Ana ekran | Bilgisayarım | Sayfaya gider | DOĞRULANDI | Test bekliyor |
+| Bilgisayarım | Hassas bilgileri gizle (kutu) | Açılıp kapanır, sayfa bozulmaz | DOĞRULANDI | Test bekliyor |
+| Bilgisayarım | Dışa aktar HTML / JSON / CSV / TXT | Dosya yazılır | DOĞRULANDI (4 dosya, 2–11 KB) | Kaydetme penceresi: test bekliyor |
+| Tüm güncellemeler | Tara | Onay sorar, tarar | DOĞRULANDI (onay 1 kez; 31 satır) | Test bekliyor |
+| Tüm güncellemeler, Sürücüler, Programlar | CSV kaydet | Dosya yazılır | DOĞRULANDI | Test bekliyor |
+| Sürücüler, Programlar | Yenile | Liste yeniden okunur | DOĞRULANDI (58 / 59 satır) | Test bekliyor |
+| Pil, Depolama, Ağ, Güvenlik | Yenile | Bölümler yeniden okunur | DOĞRULANDI | Test bekliyor |
+| Pil, Depolama, Ağ, Güvenlik | Kopyala | Pano dolar | DOĞRULANDI (sahte pano) | Gerçek pano: test bekliyor |
+| Windows araçları | Aç × 22 | Doğru araç istenir | DOĞRULANDI (22/22 istek) | Araçların gerçekten açılması: test bekliyor |
+| Üst çubuk | TR/EN | Dil değişir | DOĞRULANDI | Test bekliyor |
+| Üst çubuk | Tema | Koyu → Açık → Sistem → Koyu | DOĞRULANDI | Test bekliyor |
+| Üst çubuk | Arama | Menü süzülür, temizlenince geri gelir | DOĞRULANDI (12 → 2 → 0 → 12) | Enter/Esc: test bekliyor |
+| Sol menü | 12 sayfa | Her sayfa açılır ve verisi yüklenir | DOĞRULANDI (3 koşu, 36 görüntü) | Test bekliyor |
+| Tüm sayfalar | Klavye erişimi | Her düğme odaklanabilir ve adlandırılmış | DOĞRULANDI (42 düğme, durağan kontrol) | Tab sırası: denenmedi |
 
-Boş ya da işlevsiz düğme yok. Uygulanmayan modüller menüde yer almaz; Hakkında sayfasında listelenir.
+Canlı izleme ve Hakkında sayfalarında düğme yoktur. Yapmadığı işi yapıyormuş gibi görünen düğme yoktur: kurma, güncelleme, kaldırma, onarma düğmeleri bu sürümde hiç gösterilmez.

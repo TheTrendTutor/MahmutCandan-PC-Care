@@ -20,3 +20,15 @@
 - **Veri:** Ayarlar ve geçmiş `%ProgramData%` altında JSON/SQLite. Telemetri yok.
 - **İmza:** Certum kod imzalama sertifikası ile EXE ve kurulum paketi imzalanır; güncelleme yalnızca aynı yayıncı imzasıyla kabul edilir.
 - **Derleme:** GitHub Actions `windows-latest`.
+
+## K5 — Test kipleri uygulamanın içinde (alpha.4)
+Düğme ve dayanıklılık testleri ayrı bir araçla değil, uygulamanın kendi `--uitest` / `--stress` kipleriyle yapılır. Neden: CI'da gerçek pencere açılabiliyor ama dış otomasyon araçları kaydetme pencerelerinde takılır ve 22 Windows aracını gerçekten açardı. Bedeli: fiziksel fare ve Tab sırası denenmez; belgelerde açıkça yazılıdır. Dış otomasyon (FlaUI) Beta öncesi eklenecek.
+
+## K6 — İmzalama (alpha.4)
+CI'da PFX dosyasıyla imzalama adımı var ve yalnızca depo sırrı tanımlıysa çalışır. Certum'un bulut sertifikası (SimplySign) PFX olarak dışa aktarılamaz; imzalama Mahmut'un bilgisayarında SimplySign oturumu açıkken `signtool` ile yapılmak zorunda kalabilir. Sertifika gelene kadar her paket "imzasız geliştirme sürümü" olarak etiketlenir.
+
+## K7 — Bekleyen yeniden başlatma göstergeleri (alpha.4)
+`PendingFileRenameOperations` kullanılmaz: sıradan program güncellemeleri bu değeri doldurur ve sonuç neredeyse her zaman "gerekli" olurdu. Kullanılanlar: bileşen bakımı, Windows Update ve `UpdateExeVolatile`.
+
+## K8 — Kritik bulgu sınırı (alpha.4)
+Kritik bulgu varken genel sağlık puanı en fazla 64'tür. Neden: güvenlik duvarı kapalı bir bilgisayar, diğer her şey kusursuz diye "92" göstermemeli.

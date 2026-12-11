@@ -30,3 +30,11 @@ pro/
 
 ## Doğrulama
 CI (GitHub Actions, Windows) her gönderimde derler, testleri çalıştırır ve uygulamayı `--screenshot` kipinde açıp her sayfanın görüntüsünü `pro/shots/` altına kaydeder. Sonuçlar dala geri yazılır.
+
+## alpha.4 ile eklenenler
+- `Battery.cs`: pil varlığı (var / yok / bilinmiyor) ve pil kimliğine göre birleştirme.
+- `Dxgi.cs`: DirectX üzerinden ekran kartı belleği (COM vtable çağrısı; paket, sürücü, yönetici yetkisi gerekmez).
+- `Model.cs`: `TableResult.Sources` (kaynak başına sonuç) ve `RowIds` (satır kimliği: paket kimliği, güncelleme kimliği + revizyon, kayıt konumu). Alpha.5'teki kurulum planı bu kimlikleri kullanacak.
+- `Dialogs.cs`: pencere dışına çıkan her şey (dosya kaydetme, onay, pano, araç başlatma) tek yerde; testler bunları değiştirir.
+- `SelfTest.cs`: `--uitest` ve `--stress` kipleri.
+- Sayfalar `IDisposable`; `MainWindow.Rebuild` eskilerini bırakır.

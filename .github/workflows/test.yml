@@ -157,6 +157,36 @@ jobs:
           @("# $head") + $sums | Out-File rel\SHA256SUMS.txt -Encoding utf8
           @($head, "package checks failed: $bad") + $sig + $log + $sums | Out-File pro/dist/RELEASE-BUILD.txt -Encoding utf8
           if ($bad -ne 0) { exit 1 }
+      - name: Delivery script test (split, join, corrupted part, missing part)
+        shell: pwsh
+        run: |
+          $log = @(); $bad = 0
+          python pro/installer/split_for_delivery.py rel parts 19
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $env:MC_NOPROMPT = '1'
+          $exe = Get-ChildItem rel -Filter *portable*.exe | Select-Object -First 1
+          $want = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash
+          $log += "parts: $(@(Get-ChildItem parts -Filter *.parca*).Count), files in delivery folder: $(@(Get-ChildItem parts).Count)"
+          # 1. normal join
+          cmd /c "parts\BIRLESTIR.bat" | Out-Null; $c = $LASTEXITCODE
+          $got = if (Test-Path "parts\$($exe.Name)") { (Get-FileHash "parts\$($exe.Name)" -Algorithm SHA256).Hash } else { 'missing' }
+          $setupOk = @(Get-ChildItem parts -Filter *setup*.exe).Count -eq 1
+          $log += "1 join: exit $c, portable hash matches: $($got -eq $want), setup joined: $setupOk, parts kept: $(@(Get-ChildItem parts -Filter *.parca*).Count -gt 0), temp files left: $(@(Get-ChildItem parts -Filter *.tmp).Count)"
+          if ($c -ne 0 -or $got -ne $want -or -not $setupOk) { $bad++ }
+          # 2. corrupted part: must fail and must not touch the existing good file
+          $part = Get-ChildItem parts -Filter "$($exe.Name).parca2" | Select-Object -First 1
+          $bytes = [IO.File]::ReadAllBytes($part.FullName); $bytes[1000] = $bytes[1000] -bxor 0xFF; [IO.File]::WriteAllBytes($part.FullName, $bytes)
+          cmd /c "parts\BIRLESTIR.bat" | Out-Null; $c = $LASTEXITCODE
+          $still = (Get-FileHash "parts\$($exe.Name)" -Algorithm SHA256).Hash
+          $log += "2 corrupted part: exit $c (expected 1), existing file untouched: $($still -eq $want), temp files left: $(@(Get-ChildItem parts -Filter *.tmp).Count)"
+          if ($c -ne 1 -or $still -ne $want -or @(Get-ChildItem parts -Filter *.tmp).Count -ne 0) { $bad++ }
+          # 3. missing part
+          Remove-Item $part.FullName
+          cmd /c "parts\BIRLESTIR.bat" | Out-Null; $c = $LASTEXITCODE
+          $log += "3 missing part: exit $c (expected 1), existing file untouched: $((Get-FileHash "parts\$($exe.Name)" -Algorithm SHA256).Hash -eq $want)"
+          if ($c -ne 1) { $bad++ }
+          @("result=$(if ($bad -eq 0) { 'OK' } else { 'FAILED' })") + $log | Out-File pro/dist/DELIVERY-SCRIPT-TEST.txt -Encoding utf8
+          if ($bad -ne 0) { exit 1 }
       - name: Publish results to the branch
         if: always()
         shell: bash

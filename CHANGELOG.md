@@ -1,5 +1,38 @@
 # Değişiklik günlüğü
 
+## PRO 2.0.0-alpha.4 — 2026-12-11 (dev/v2.0)
+ChatGPT'nin alpha.3 kaynak denetiminin Parti 1 (kritik) ve Parti 2 (kaynak kodu) bulguları. Hâlâ yalnızca salt okunur; kurma/güncelleme/ayar değiştirme Alpha.5 ve sonrasının işi.
+
+**Derleme ve teslimat**
+- CI'da `continue-on-error` kalmadı. Derleme, birim testi, sayfa testi, düğme testi, dayanıklılık testi ve paket kontrollerinden biri bozulursa iş kırmızı olur; paketler yalnızca hepsi geçince yayımlanır.
+- Ekran görüntüsü kipi artık zaman aşımı ya da sayfa hatasında sıfır dışı kodla çıkar; hatalı koşu "ok" dosyası bırakamaz.
+- Her sürüm kendi dalına yayımlanır (`build-<sürüm>`); bir önceki sürümün paketleri silinmez.
+- Paket raporunda tam commit kimliği, çalışılan Windows sürümü ve Windows'un kendi imza doğrulama sonucu yer alır. İmzasız paketler "UNSIGNED DEVELOPMENT BUILD" olarak etiketlenir; Hakkında sayfası da bunu gösterir.
+- `BIRLESTIR.bat` yeniden yazıldı: parçaları tek tek arar, geçici dosyaya birleştirir, SHA-256 tutmazsa hedefe dokunmaz, parçaları silmeden önce sorar, hata koduyla çıkar.
+- İkinci işletim sistemi: Windows Server 2022 (Windows 10 21H2 çekirdeği) üzerinde derleme, birim testleri, sayfa ve düğme testi.
+
+**Doğruluk**
+- Güncelleme taraması her kaynağın (WinGet, Windows Update) sonucunu ayrı gösterir. "Güncelleme yok", "WinGet yok", "WinGet reddetti" ve "sorgu bozuldu" farklı durumlardır. WinGet çıkış kodu denetlenir.
+- WinGet kaynak sözleşmeleri artık sorulmadan kabul edilmez; ilk taramadan önce onay istenir, yalnızca "Evet" hatırlanır.
+- Windows Update aramasının sonuç kodu ve uyarıları denetlenir; arama 180 saniyeyle sınırlıdır; her güncellemenin kimliği ve revizyonu saklanır.
+- Sağlık puanı: antivirüs korumasının çalıştığı doğrulanamıyorsa güvenlik puanı verilmez (eskiden 100 çıkabiliyordu). Üçüncü taraf antivirüs, Windows Güvenlik Merkezi "etkin" diyorsa sayılır. Her puan kartında veri kapsamı yazar. Kritik bulgu varken genel puan en fazla 64 olur.
+- Pil: "pil yok" ile "okunamadı" ayrıldı; iki pilli cihazlarda değerler pil kimliğine göre eşleştirilir.
+- Bekleyen yeniden başlatma: okunamazsa "Bilinmiyor" (eskiden "Hayır").
+- Ekran kartı belleği önce DirectX'ten (DXGI) okunur: 4 GB üstü doğru, ayrılmış ve paylaşılan bellek ayrı.
+- Kurulu programlar adına göre birleştirilmez; her kayıt kendi konumu ve mimarisiyle (32/64 bit) ayrı satırdır. Okunamayan kayıt sayısı bildirilir.
+- Canlı kartlar: okuma bozulursa eski sayı ekranda kalmaz. Ağ hızı bağdaştırıcı değişince, sayaç geri gidince ve uyku sonrası sıfırdan ölçer.
+
+**Kararlılık**
+- Tema/dil değişiminde eski sayfalar olay aboneliklerini ve zamanlayıcılarını bırakır (bellek sızıntısı giderildi).
+- Akıllı analiz hata verirse uygulama "analiz ediliyor"da takılmaz; hata ana ekranda görünür, toplam süre sınırı 150 saniyedir.
+- "Sistem" teması Windows'un açık/koyu değişimini anında izler. Ayar dosyası geçici dosya üzerinden yazılır; yazılamazsa uyarı gösterilir.
+
+**Arayüz**
+- MC logosu büyütüldü (44 → 60). Kaydırma çubukları temayı izliyor. Menü altındaki sürüm yazısı derlemeden okunuyor.
+
+**Testler**
+- 57 → 97 birim testi. Yeni: gerçek pencerede her düğmeye basan test (48 basış) ve dayanıklılık testi (100 tema, 100 dil, 700 sayfa geçişi).
+
 ## PRO 2.0.0-alpha.3 — 2026-12-11 (dev/v2.0)
 - Uygulama ikonu, kurulum ikonu ve menüdeki logo Mahmut Candan'ın kişisel MC logosuyla değiştirildi. Başka değişiklik yok.
 
