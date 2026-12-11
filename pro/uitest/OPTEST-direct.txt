@@ -1,0 +1,20 @@
+result=OK failed=0 version=2.0.0-alpha.5+bdbff2a5d12a78872af96e5cce429b0459599c93 tokenType=1 (2 = elevated)
+     scan: WinGet:Succeeded 24 app update(s) found; Windows Update:Succeeded 5 Windows, 0 driver(s)
+OK   package is offered for update by the scan -> jqlang.jq
+     candidate: jq [jqlang.jq] 1.8.1 -> 1.8.2; installed version read independently: 1.8.1
+OK   plan has exactly one operation, nothing refused
+OK   without consent the operation is not executed -> state=Cancelled key=op.noConsent
+     states: Cancelled > Queued > Installing > Downloading > Installing > CheckingResult > Succeeded  (4 s)
+     operation: state=Succeeded via=direct exit=0x00000000 verified=True before=1.8.1 desired=1.8.2 actual=1.8.2 key= detail=
+OK   operation ended as Succeeded
+OK   result was verified by reading the version again
+OK   ran through the expected path (direct) -> direct
+OK   independent check: installed version is the new one -> 1.8.1 -> 1.8.2
+OK   journal on disk has the finished operation -> records=1
+OK   a finished operation is not executed a second time
+OK   unknown package ends as Failed, never as success -> key=wg.notFound exit=0x8A150014
+OK   hostile package ids are refused when planning -> planned=0 refused=6
+OK   unknown source and hostile version are refused
+OK   the same package twice in one request is planned once
+process exit code: 0
+winget list afterwards: jq   jqlang.jq 1.8.2

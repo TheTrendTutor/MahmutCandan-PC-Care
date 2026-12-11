@@ -1,0 +1,14 @@
+result=OK bad=0 version=2.0.0-alpha.5+bdbff2a5d12a78872af96e5cce429b0459599c93 pages=13 lang=tr theme=dark health=64 coverage=11/11
+home       shown       4.8s  
+pc         shown       1.0s  
+updates    loaded     53.9s  rows=27 updatable=22 status=Succeeded sources=[WinGet:Succeeded; Windows Update:Succeeded]
+drivers    loaded      1.2s  rows=58 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
+software   loaded      0.9s  rows=59 status=Succeeded sources=[Kaldırma kayıtları:Succeeded]
+live       shown       4.8s  
+energy     loaded      0.9s  sections=1 known=3/3
+storage    loaded      1.0s  sections=3 known=11/17
+network    loaded      1.0s  sections=13 known=61/93
+security   loaded      1.0s  sections=2 known=15/15
+tools      shown       0.9s  
+history    loaded      0.9s  rows=0 status=Succeeded sources=[İşlem kaydı:Succeeded]
+about      shown       0.9s  

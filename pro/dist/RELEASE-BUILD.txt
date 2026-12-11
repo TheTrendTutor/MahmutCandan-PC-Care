@@ -1,0 +1,15 @@
+version 2.0.0-alpha.5  commit bdbff2a5d12a78872af96e5cce429b0459599c93  runner Microsoft Windows Server 2025 Datacenter 10.0.26100.0  UNSIGNED DEVELOPMENT BUILD - not for distribution
+package checks failed: 0
+signature: MC-PC-Care-PRO-2.0.0-alpha.5-portable-win-x64.exe: NotSigned
+signature: MC-PC-Care-PRO-2.0.0-alpha.5-setup-win-x64.exe: NotSigned
+iscc: 
+iscc: 
+iscc: Preprocessing
+iscc exit code: 0
+portable self-contained exe smoke test: exit 0, screenshots 13
+installer: exit 0, program file installed: True, uninstaller present: True
+installed program run: exit 0, screenshots 13
+uninstall: exit 0, program file removed: True
+4047871c17cc300ecbc5d5f264d31e601cfb78e7a7752e03f02396fbfe90c6dd  MC-PC-Care-PRO-2.0.0-alpha.5-portable-win-x64.exe  58.9 MB
+edacc3c90a55477d0d233921313bf2b7ed95cbc5c69e41af84fd8d61b526919f  MC-PC-Care-PRO-2.0.0-alpha.5-setup-win-x64.exe  54.2 MB
+e8111feeaca4d4a0632750aa84187e8bb6a07421f8b80a38ef7b9bd3d71f805e  MC-PC-Care-PRO-2.0.0-alpha.5-source.zip  0.3 MB

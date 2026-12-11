@@ -1,0 +1,129 @@
+result=OK version=2.0.0-alpha.5+bdbff2a5d12a78872af96e5cce429b0459599c93 pressed=79 failed=0 exports=8 toolLaunches=22 clipboard=4 consentPrompts=5
+method=in-process UI Automation Invoke on the real window; file dialog, message box, clipboard, tool launch and the package installer are replaced by test stand-ins
+update buttons: simulated installs=23, journal records=23, succeeded=23, not terminal=0
+analysis: error=none health=64
+home      OK     [Akıllı analiz] -> analysis ran
+home      OK     [Bilgisayarım] -> navigated to pc
+pc        OK     checkbox toggled twice
+pc        OK     [Dışa aktar HTML] -> file 5489 B
+pc        OK     [Dışa aktar JSON] -> file 11602 B
+pc        OK     [Dışa aktar CSV] -> file 3460 B
+pc        OK     [Dışa aktar TXT] -> file 2464 B
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     checkbox toggled twice
+updates   OK     [Tara] -> reloaded, 27 items shown
+updates   OK     [Uygunların tümünü seç] -> screen changed
+updates   OK     [Seçilenleri güncelle] -> asked for consent, engine ran 22 update(s) on the simulated installer
+updates   OK     [Seçimi kaldır] -> screen changed
+updates   OK     [Başarısızları yeniden dene] -> screen changed
+updates   OK     [Güvenli iptal] -> screen changed
+updates   OK     [İşlem geçmişi] -> navigated to history
+updates   OK     [CSV kaydet] -> file 2725 B
+updates   OK     [Güncelle] -> asked for consent, engine ran 1 update(s) on the simulated installer
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+updates   SKIP   [Güncelle] disabled
+updates   SKIP   [Hariç tut] disabled
+drivers   OK     [Yenile] -> reloaded, 58 items shown
+drivers   OK     [CSV kaydet] -> file 6177 B
+software  OK     [Yenile] -> reloaded, 59 items shown
+software  OK     [CSV kaydet] -> file 6982 B
+energy    OK     [Yenile] -> reloaded, 1 items shown
+energy    OK     [Kopyala] -> clipboard
+storage   OK     [Yenile] -> reloaded, 3 items shown
+storage   OK     [Kopyala] -> clipboard
+network   OK     [Yenile] -> reloaded, 13 items shown
+network   OK     [Kopyala] -> clipboard
+security  OK     [Yenile] -> reloaded, 2 items shown
+security  OK     [Kopyala] -> clipboard
+tools     OK     [Aç] -> launch Görev Yöneticisi
+tools     OK     [Aç] -> launch Aygıt Yöneticisi
+tools     OK     [Aç] -> launch Disk Yönetimi
+tools     OK     [Aç] -> launch Olay Görüntüleyicisi
+tools     OK     [Aç] -> launch Sistem Bilgisi
+tools     OK     [Aç] -> launch Kaynak İzleyicisi
+tools     OK     [Aç] -> launch Performans İzleyicisi
+tools     OK     [Aç] -> launch Güvenilirlik İzleyicisi
+tools     OK     [Aç] -> launch Bellek Tanılama
+tools     OK     [Aç] -> launch DirectX Tanılama
+tools     OK     [Aç] -> launch Windows Güvenliği
+tools     OK     [Aç] -> launch Sistem Geri Yükleme
+tools     OK     [Aç] -> launch Hizmetler
+tools     OK     [Aç] -> launch Görev Zamanlayıcı
+tools     OK     [Aç] -> launch Ağ Bağlantıları
+tools     OK     [Aç] -> launch Denetim Masası
+tools     OK     [Aç] -> launch Windows Ayarları
+tools     OK     [Aç] -> launch Windows Update
+tools     OK     [Aç] -> launch Windows Özellikleri
+tools     OK     [Aç] -> launch Kurtarma
+tools     OK     [Aç] -> launch Sertifikalar
+tools     OK     [Aç] -> launch Disk Temizleme
+history   OK     [Yenile] -> reloaded, 23 items shown
+history   OK     [CSV kaydet] -> file 4510 B
+topbar    OK     [LangBtn] lang tr->en theme dark->dark
+topbar    OK     [ThemeBtn] lang en->en theme dark->light
+topbar    OK     [ThemeBtn] lang en->en theme light->system
+topbar    OK     [ThemeBtn] lang en->en theme system->dark
+topbar    OK     [LangBtn] lang en->tr theme dark->dark
+search    OK     all=13 match=1 nomatch=0 cleared=13
+keyboard  OK     50 buttons checked, 0 not focusable or unnamed (static check; real Tab-key walking is NOT tested)
+process exit code: 0

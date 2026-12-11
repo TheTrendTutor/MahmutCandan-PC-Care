@@ -1,0 +1,16 @@
+result=OK failed=0 version=2.0.0-alpha.5+bdbff2a5d12a78872af96e5cce429b0459599c93 tokenType=1 (2 = elevated)
+     scan: WinGet:Succeeded 23 app update(s) found; Windows Update:Succeeded 5 Windows, 0 driver(s)
+OK   package is offered for update by the scan -> BurntSushi.ripgrep.MSVC
+     candidate: RipGrep MSVC [BurntSushi.ripgrep.MSVC] 15.2.0 -> 16.0.0; installed version read independently: 15.2.0
+OK   plan has exactly one operation, nothing refused
+OK   without consent the operation is not executed -> state=Cancelled key=op.noConsent
+     states: Cancelled > Queued > AwaitingElevation > Queued > Installing > Downloading > Installing > CheckingResult > Succeeded  (11 s)
+     operation: state=Succeeded via=broker exit=0x00000000 verified=True before=15.2.0 desired=16.0.0 actual=16.0.0 key= detail=
+OK   operation ended as Succeeded
+OK   result was verified by reading the version again
+OK   ran through the expected path (broker) -> broker
+OK   independent check: installed version is the new one -> 15.2.0 -> 16.0.0
+OK   journal on disk has the finished operation -> records=1
+OK   a finished operation is not executed a second time
+process exit code: 0
+winget list afterwards: RipGrep MSVC BurntSushi.ripgrep.MSVC 16.0.0
