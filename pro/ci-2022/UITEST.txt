@@ -1,14 +1,14 @@
-result=FAILED version=2.0.0-alpha.5+bdbff2a5d12a78872af96e5cce429b0459599c93 pressed=56 failed=1 exports=7 toolLaunches=22 clipboard=4 consentPrompts=1
+result=FAILED version=2.0.0-alpha.5+ef5f381c1c539429490e5b59b9a1713e1d874b21 pressed=56 failed=1 exports=7 toolLaunches=22 clipboard=4 consentPrompts=1
 method=in-process UI Automation Invoke on the real window; file dialog, message box, clipboard, tool launch and the package installer are replaced by test stand-ins
 update buttons: simulated installs=0, journal records=0, succeeded=0, not terminal=0
 analysis: error=none health=64
 home      OK     [Smart analysis] -> analysis ran
 home      OK     [My computer] -> navigated to pc
 pc        OK     checkbox toggled twice
-pc        OK     [Export HTML] -> file 4915 B
-pc        OK     [Export JSON] -> file 11093 B
-pc        OK     [Export CSV] -> file 3071 B
-pc        OK     [Export TXT] -> file 2176 B
+pc        OK     [Export HTML] -> file 4979 B
+pc        OK     [Export JSON] -> file 11149 B
+pc        OK     [Export CSV] -> file 3127 B
+pc        OK     [Export TXT] -> file 2232 B
 updates   OK     [Scan] -> reloaded, 2 items shown
 updates   FAIL   [Select all eligible] -> NO OBSERVABLE EFFECT
 updates   OK     [Update selected] -> screen changed
@@ -17,8 +17,8 @@ updates   OK     [Retry failed] -> screen changed
 updates   OK     [Safe cancel] -> screen changed
 updates   OK     [History] -> navigated to history
 updates   OK     [Save CSV] -> file 463 B
-drivers   OK     [Refresh] -> reloaded, 57 items shown
-drivers   OK     [Save CSV] -> file 5884 B
+drivers   OK     [Refresh] -> reloaded, 61 items shown
+drivers   OK     [Save CSV] -> file 6275 B
 software  OK     [Refresh] -> reloaded, 71 items shown
 software  OK     [Save CSV] -> file 7837 B
 energy    OK     [Refresh] -> reloaded, 1 items shown
