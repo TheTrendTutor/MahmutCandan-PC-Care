@@ -1,9 +1,9 @@
-result=OK bad=0 version=2.0.0-alpha.4+401794790d0b68e6fcfae8b12befceffeee81e39 pages=12 lang=tr theme=dark health=64 coverage=11/11
-home       shown       4.9s  
+result=OK bad=0 version=2.0.0-alpha.4+09b8172a0dc68a761dbd6ae4744489c8155c8a7b pages=12 lang=tr theme=dark health=64 coverage=11/11
+home       shown       4.8s  
 pc         shown       0.9s  
-updates    loaded      9.8s  rows=31 status=Succeeded sources=[WinGet:Succeeded; Windows Update:Succeeded]
-drivers    loaded      1.0s  rows=58 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
-software   loaded      1.0s  rows=59 status=Succeeded sources=[Kaldırma kayıtları:Succeeded]
+updates    loaded     10.6s  rows=31 status=Succeeded sources=[WinGet:Succeeded; Windows Update:Succeeded]
+drivers    loaded      1.2s  rows=64 status=Succeeded sources=[Sürücü listesi:Succeeded; Sorunlu aygıtlar:Succeeded]
+software   loaded      0.9s  rows=59 status=Succeeded sources=[Kaldırma kayıtları:Succeeded]
 live       shown       4.8s  
 energy     loaded      0.9s  sections=1 known=3/3
 storage    loaded      1.0s  sections=3 known=11/17
