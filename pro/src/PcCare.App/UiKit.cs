@@ -57,5 +57,19 @@ internal static class Ui
         return g;
     }
 
+    /// <summary>Filter box with a visible hint. Returns the container; the TextBox is passed out.</summary>
+    public static Grid FilterBox(out TextBox box)
+    {
+        var tb = new TextBox { Width = 220, Style = (Style)Application.Current.Resources["Input"] };
+        var hint = Text(PcCare.Core.Loc.T("ui.filter"), 13, "Muted", false, false);
+        hint.Margin = new Thickness(12, 0, 0, 0); hint.VerticalAlignment = VerticalAlignment.Center; hint.IsHitTestVisible = false;
+        tb.TextChanged += (_, _) => hint.Visibility = tb.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetName(tb, PcCare.Core.Loc.T("ui.filter"));
+        var g = new Grid { Margin = new Thickness(0, 0, 8, 0) };
+        g.Children.Add(tb); g.Children.Add(hint);
+        box = tb;
+        return g;
+    }
+
     public static string ScoreBrush(int? v) => v is null ? "Muted" : v >= 85 ? "Mint" : v >= 65 ? "Warn" : "Red";
 }

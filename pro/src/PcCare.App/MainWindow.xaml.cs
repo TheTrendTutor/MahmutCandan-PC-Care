@@ -42,8 +42,8 @@ public partial class MainWindow : Window
         {
             new("home", "g.general", "home", () => new DashboardPage(State, NavigateKey)),
             new("pc", "g.general", "cpu", () => new ComputerPage(State)),
-            new("updates", "g.updates", "update", () => new TablePage("nav.updates", "sub.updates", UpdateScanner.Columns, new[] { 3.2, 0.9, 1.1, 1.1, 1.4, 1.1, 0.8, 0.9 }, UpdateScanner.Scan, autoLoad: false)),
-            new("drivers", "g.updates", "chip", () => new TablePage("nav.drivers", "sub.drivers", DriverInventory.Columns, new[] { 3.0, 1.2, 1.6, 1.3, 0.9, 0.7, 1.0 }, DriverInventory.Scan, autoLoad: true)),
+            new("updates", "g.updates", "update", () => new TablePage("nav.updates", "sub.updates", UpdateScanner.Columns, new[] { 2.8, 1.0, 1.1, 1.1, 1.4, 1.0, 0.8, 0.9 }, UpdateScanner.Scan, autoLoad: false)),
+            new("drivers", "g.updates", "chip", () => new TablePage("nav.drivers", "sub.drivers", DriverInventory.Columns, new[] { 2.6, 1.1, 1.4, 1.3, 1.1, 0.7, 1.0 }, DriverInventory.Scan, autoLoad: true)),
             new("software", "g.updates", "box", () => new TablePage("nav.software", "sub.software", InstalledPrograms.Columns, new[] { 3.0, 1.2, 1.8, 0.9, 0.8, 1.0 }, InstalledPrograms.Scan, autoLoad: true)),
             new("live", "g.hardware", "activity", () => new LivePage()),
             new("energy", "g.hardware", "battery", () => new SectionsPage("nav.energy", "sub.energy", Modules.EnergySections)),

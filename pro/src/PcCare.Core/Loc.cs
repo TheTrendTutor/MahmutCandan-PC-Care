@@ -95,6 +95,7 @@ public static class Loc
         ["about.version"] = ("Sürüm", "Version"),
 
         // ---- 2.0 alpha 2
+        ["none"] = ("Yok", "None"),
         ["state.denied"] = ("Yönetici yetkisi gerekli", "Administrator rights required"),
         ["f.secUnknown"] = ("Güvenlik ölçümleri okunamadı; puan eksik veriyle hesaplandı.", "Security measurements could not be read; the score is based on incomplete data."),
         ["home.insufficient"] = ("Hesaplanamadı: yeterli veri okunamadı", "Cannot be calculated: not enough data could be read"),

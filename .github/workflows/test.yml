@@ -60,6 +60,22 @@ jobs:
           git archive --format=zip -o "rel\MC-PC-Care-PRO-$env:APPVER-source.zip" HEAD
           $smoke = Start-Process -FilePath "rel\MC-PC-Care-PRO-$env:APPVER-portable-win-x64.exe" -ArgumentList '--lang','en','--quick','--screenshot',"$pwd\smoke" -PassThru
           if ($smoke.WaitForExit(180000)) { $log += "portable self-contained exe smoke test: exit $($smoke.ExitCode), screenshots $(@(Get-ChildItem smoke -Filter *.png -ErrorAction SilentlyContinue).Count)" } else { $smoke.Kill(); $log += 'portable smoke test: TIMEOUT' }
+          # Installer test: silent per-user install, run the installed program, silent uninstall.
+          $setup = Get-ChildItem rel -Filter *setup*.exe | Select-Object -First 1
+          if ($setup) {
+            $inst = "$pwd\inst"
+            $ip = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/DIR=$inst" -PassThru
+            if ($ip.WaitForExit(240000)) {
+              $ok = Test-Path "$inst\MCPCCarePro.exe"
+              $log += "installer: exit $($ip.ExitCode), program file installed: $ok, uninstaller present: $(Test-Path "$inst\unins000.exe")"
+              if ($ok) {
+                $rp = Start-Process -FilePath "$inst\MCPCCarePro.exe" -ArgumentList '--lang','tr','--quick','--screenshot',"$pwd\smoke2" -PassThru
+                if ($rp.WaitForExit(180000)) { $log += "installed program run: exit $($rp.ExitCode), screenshots $(@(Get-ChildItem smoke2 -Filter *.png -ErrorAction SilentlyContinue).Count)" } else { $rp.Kill(); $log += 'installed program run: TIMEOUT' }
+                $up = Start-Process -FilePath "$inst\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru
+                if ($up.WaitForExit(180000)) { Start-Sleep 3; $log += "uninstall: exit $($up.ExitCode), program file removed: $(-not (Test-Path "$inst\MCPCCarePro.exe"))" } else { $log += 'uninstall: TIMEOUT' }
+              }
+            } else { $ip.Kill(); $log += 'installer: TIMEOUT' }
+          }
           $sums = Get-ChildItem rel -File | ForEach-Object { '{0}  {1}  {2:N1} MB' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name, ($_.Length / 1MB) }
           $sums | Out-File rel\SHA256SUMS.txt -Encoding utf8
           New-Item -ItemType Directory pro/dist -Force | Out-Null

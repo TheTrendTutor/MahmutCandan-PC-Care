@@ -40,7 +40,7 @@ public static class Modules
             list.Add(Item(Loc.T("l.sig"), upd is null ? null : $"{Math.Max(0, (int)(DateTime.Now - upd.Value).TotalDays)} {Loc.T("d.daysOld")}"));
         }
         else list.Add(Item(Loc.T("l.defender"), Loc.T("sec.defPassive")));
-        if (av is not null) list.Add(Item(Loc.T("l.avProducts"), av.Count == 0 ? Loc.T("no") : string.Join(", ", av)));
+        if (av is not null) list.Add(Item(Loc.T("l.avProducts"), av.Count == 0 ? Loc.T("none") : string.Join(", ", av)));
         else if (avStatus != WmiStatus.NotFound) list.Add(Item(Loc.T("l.avProducts"), null, missing: avStatus.ToInfoState()));
 
         var fw = Wmi.Query(@"root\StandardCimv2", "MSFT_NetFirewallProfile", null, out var fwStatus);

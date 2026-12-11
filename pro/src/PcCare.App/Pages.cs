@@ -360,7 +360,8 @@ internal sealed class SectionsPage : UserControl, ILoadable, IReportsStatus
     readonly Func<List<InfoSection>> _loader;
     readonly WrapPanel _cards = new();
     readonly TextBlock _stamp = Ui.Text("", 12, "Muted");
-    readonly TextBox _filter = new() { Width = 220, Style = (Style)Application.Current.Resources["Input"], Margin = new Thickness(0, 0, 8, 0) };
+    readonly TextBox _filter;
+    readonly Grid _filterBox;
     readonly Button _refresh = Ui.Btn(Loc.T("ui.refresh"), true);
     List<InfoSection> _data = new();
     bool _busy;
@@ -369,15 +370,14 @@ internal sealed class SectionsPage : UserControl, ILoadable, IReportsStatus
     public SectionsPage(string titleKey, string subKey, Func<List<InfoSection>> loader)
     {
         _loader = loader;
+        _filterBox = Ui.FilterBox(out _filter);
         var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         _refresh.Margin = new Thickness(0, 0, 8, 0); _refresh.Click += async (_, _) => await LoadAsync();
         var copy = Ui.Btn(Loc.T("ui.copy")); copy.Margin = new Thickness(0, 0, 12, 0);
         copy.Click += (_, _) => { try { Clipboard.SetText(Exporter.ToText(_data, true)); _stamp.Text = Loc.T("ui.copied"); } catch { } };
-        System.Windows.Automation.AutomationProperties.SetName(_filter, Loc.T("ui.filter"));
-        _filter.ToolTip = Loc.T("ui.filter");
         _filter.TextChanged += (_, _) => Render();
         _stamp.VerticalAlignment = VerticalAlignment.Center;
-        bar.Children.Add(_refresh); bar.Children.Add(_filter); bar.Children.Add(copy); bar.Children.Add(_stamp);
+        bar.Children.Add(_refresh); bar.Children.Add(_filterBox); bar.Children.Add(copy); bar.Children.Add(_stamp);
         var root = new StackPanel();
         root.Children.Add(Ui.Header(Loc.T(titleKey), Loc.T(subKey)));
         root.Children.Add(bar);
@@ -446,7 +446,8 @@ internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
     readonly string[] _columns; readonly double[] _weights;
     readonly StackPanel _rows = new(), _notes = new();
     readonly TextBlock _stamp = Ui.Text("", 12, "Muted");
-    readonly TextBox _filter = new() { Width = 220, Style = (Style)Application.Current.Resources["Input"], Margin = new Thickness(0, 0, 8, 0) };
+    readonly TextBox _filter;
+    readonly Grid _filterBox;
     readonly Button _scan;
     TableResult? _data;
     bool _busy;
@@ -456,15 +457,14 @@ internal sealed class TablePage : UserControl, ILoadable, IReportsStatus
     public TablePage(string titleKey, string subKey, string[] columns, double[] weights, Func<TableResult> loader, bool autoLoad)
     {
         _loader = loader; _columns = columns; _weights = weights;
+        _filterBox = Ui.FilterBox(out _filter);
         _scan = Ui.Btn(Loc.T(autoLoad ? "ui.refresh" : "ui.scan"), true);
         _scan.Margin = new Thickness(0, 0, 8, 0); _scan.Click += async (_, _) => await LoadAsync();
         var csv = Ui.Btn(Loc.T("ui.exportCsv")); csv.Margin = new Thickness(0, 0, 12, 0); csv.Click += (_, _) => SaveCsv();
-        _filter.ToolTip = Loc.T("ui.filter");
-        System.Windows.Automation.AutomationProperties.SetName(_filter, Loc.T("ui.filter"));
         _filter.TextChanged += (_, _) => Render();
         _stamp.VerticalAlignment = VerticalAlignment.Center;
         var bar = new WrapPanel { Margin = new Thickness(0, 0, 0, 10) };
-        bar.Children.Add(_scan); bar.Children.Add(_filter); bar.Children.Add(csv); bar.Children.Add(_stamp);
+        bar.Children.Add(_scan); bar.Children.Add(_filterBox); bar.Children.Add(csv); bar.Children.Add(_stamp);
 
         var top = new StackPanel();
         top.Children.Add(Ui.Header(Loc.T(titleKey), Loc.T(subKey)));
