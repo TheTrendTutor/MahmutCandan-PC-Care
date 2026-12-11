@@ -1,19 +1,19 @@
-result=OK version=2.0.0-alpha.4+401794790d0b68e6fcfae8b12befceffeee81e39 pressed=48 failed=0 exports=7 toolLaunches=22 clipboard=4 consentPrompts=1
+result=OK version=2.0.0-alpha.4+09b8172a0dc68a761dbd6ae4744489c8155c8a7b pressed=48 failed=0 exports=7 toolLaunches=22 clipboard=4 consentPrompts=1
 method=in-process UI Automation Invoke on the real window; file dialog, message box, clipboard and tool launch are replaced by test stand-ins
 analysis: error=none health=64
 home      OK     [Smart analysis] -> analysis ran
 home      OK     [My computer] -> navigated to pc
 pc        OK     checkbox toggled twice
-pc        OK     [Export HTML] -> file 4953 B
-pc        OK     [Export JSON] -> file 11123 B
-pc        OK     [Export CSV] -> file 3101 B
-pc        OK     [Export TXT] -> file 2206 B
-updates   OK     [Scan] -> asked for consent, reloaded, 2 items shown
-updates   OK     [Save CSV] -> file 463 B
+pc        OK     [Export HTML] -> file 4954 B
+pc        OK     [Export JSON] -> file 11124 B
+pc        OK     [Export CSV] -> file 3102 B
+pc        OK     [Export TXT] -> file 2207 B
+updates   OK     [Scan] -> asked for consent, reloaded, 3 items shown
+updates   OK     [Save CSV] -> file 647 B
 drivers   OK     [Refresh] -> reloaded, 62 items shown
-drivers   OK     [Save CSV] -> file 6373 B
+drivers   OK     [Save CSV] -> file 6365 B
 software  OK     [Refresh] -> reloaded, 71 items shown
-software  OK     [Save CSV] -> file 7830 B
+software  OK     [Save CSV] -> file 7837 B
 energy    OK     [Refresh] -> reloaded, 1 items shown
 energy    OK     [Copy] -> clipboard
 storage   OK     [Refresh] -> reloaded, 3 items shown
