@@ -5,6 +5,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# one run at a time per branch, so result commits of two runs cannot collide
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
 # No step uses continue-on-error: a failed build, test or UI check fails the job,
 # and release packages are only published when every step before them succeeded.
 jobs:
@@ -162,6 +166,7 @@ jobs:
           git config user.email "ci@users.noreply.github.com"
           for p in TEST-RESULTS.txt pro/BUILD-LOG.txt pro/TEST-RESULTS.txt pro/shots pro/dist pro/uitest pro/CI-STATUS.txt; do git add -A -f "$p" 2>/dev/null || true; done
           git commit -m "ci: results [skip ci]" || true
+          git pull --rebase -q origin "${GITHUB_REF_NAME}" || true
           git push || true
       - name: Publish release packages (only when everything above passed)
         if: success()
