@@ -1,0 +1,3 @@
+ebaf7cbaf2bc65c5000a7e48791e665aa579d0b739640425d8b2043e358b2ffb  MC-PC-Care-PRO-2.0.0-alpha.3-portable-win-x64.exe  58.9 MB
+b5b88e90a7f9db18c884ac183c67ecfea11069e97317207778ab02fc685c2833  MC-PC-Care-PRO-2.0.0-alpha.3-setup-win-x64.exe  54.1 MB
+16e058d067ad95459b9b5901ebb001efc1084b9fb282d32faffe68a6f029e270  MC-PC-Care-PRO-2.0.0-alpha.3-source.zip  2.6 MB
